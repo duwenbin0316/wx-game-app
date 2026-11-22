@@ -35,7 +35,7 @@
   </view>
 
   <!-- 通关木牌 -->
-  <view class="overlay" wx:if="{{gameState === 'win'}}" catchtouchmove="noop">
+  <view class="overlay win-overlay" wx:if="{{gameState === 'win'}}" catchtouchmove="noop">
     <view class="plaque">
       <view class="plaque-head">
         <text class="plaque-title">{{level === levelCount ? '全部完成' : (steps <= par ? '完美通关' : '通关')}}</text>

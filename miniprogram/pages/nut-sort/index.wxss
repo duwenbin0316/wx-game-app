@@ -124,3 +124,17 @@ page, .nuts-page { background: #f6f2e9; color: #2d352e; }
 .item-locked .select-num, .item-locked .select-best { color: #847e71; }
 .item-current { background: #304e43; }
 .item-current .select-num, .item-current .select-best { color: #fff6e4; }
+
+@keyframes nut-sheet-enter {
+  from { opacity: 0; transform: translateY(12rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.plaque { animation: nut-sheet-enter 180ms ease-out both; }
+@keyframes nut-win-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.win-overlay { animation: nut-win-reveal 240ms ease-in both; }
+@media (prefers-reduced-motion: reduce) {
+  .plaque, .win-overlay { animation: none; }
+}

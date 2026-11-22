@@ -1,5 +1,6 @@
 const Rules = require('../../utils/nut-sort');
 const Art = require('../../utils/nut-art');
+const Motion = require('../../utils/nut-motion');
 const { createWoodPlayer } = require('../../utils/wood-sfx');
 const { buildShareImage } = require('../../utils/share-card');
 const SAVE_KEY = 'nut_sort_save_v2';
@@ -76,9 +77,11 @@ Page({
     this._clearHintWork();
     this._stopFrame();
     this._shake = null;
-    this._particles = [];
+    this._lift = null;
+    this._seal = null;
     // 搬运动画中离开页面时提交这一步，回来不会留下半搬状态。
     if (this._animation) this._finishMove();
+    if (this._sfx) this._sfx.stopAll();
     if (this._audio && this._audio.suspend) {
       try { this._audio.suspend(); } catch (e) {}
     }
@@ -90,7 +93,8 @@ Page({
     this._stopFrame();
     this._clearHintWork();
     this._shake = null;
-    this._particles = [];
+    this._lift = null;
+    this._seal = null;
     if (this._audio) {
       try { this._audio.close(); } catch (e) {}
     }
@@ -118,7 +122,8 @@ Page({
     this._hint = null;
     this._animation = null;
     this._shake = null;
-    this._particles = [];
+    this._lift = null;
+    this._seal = null;
     this._touchStart = null;
     const best = this._save.best[index] || 0;
     this.setData({
@@ -159,30 +164,19 @@ Page({
     } catch (e) { this._stage = null; }
   },
 
-  _spawnCompleteParticles(rodIndex, colorIdx) {
-    if (!this._metrics || !this._metrics.positions[rodIndex]) return;
-    const p = this._metrics.positions[rodIndex];
-    const baseHex = Art.PALETTE[colorIdx % Art.PALETTE.length] || '#FFD46A';
+  _beginTransfer(from, to) {
     const now = Date.now();
-    const list = this._particles || [];
-    for (let i = 0; i < 14; i++) {
-      const ang = -Math.PI * (0.15 + 0.7 * (i / 13)) + (Math.random() - 0.5) * 0.25;
-      const spd = 0.8 + Math.random() * 1.6;
-      list.push({
-        x: p.x + (Math.random() - 0.5) * p.radius * 1.1,
-        y: p.top + p.radius * 0.4,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 0.6,
-        size: 3.5 + Math.random() * 3.5,
-        rot: Math.random() * Math.PI,
-        vrot: (Math.random() - 0.5) * 0.18,
-        color: i % 2 === 0 ? '#FFE18A' : baseHex,
-        born: now,
-        dur: 460 + Math.random() * 180,
-        alpha: 1,
-      });
-    }
-    this._particles = list;
+    const count = Rules.transferCount(this._board, from, to, this._level.capacity);
+    const lift = this._lift && this._lift.rod === from ? Motion.liftAt(this._lift, now) : 0;
+    const dest = this._board[to];
+    const seals = dest.length + count === this._level.capacity && dest.every(c => c === Rules.top(this._board[from]));
+    this._animation = { from, to, count, seals, lift, start: now, contacts: 0, threaded: false };
+    this._lift = lift && count < Rules.topRun(this._board[from])
+      ? { rod: from, from: lift, to: 0, start: now } : null;
+    this._hint = null;
+    this._selected = -1;
+    this.setData({ selectedColorHex: '', selectedColorName: '', selectedColorIndex: 0 });
+    this._render();
   },
 
   _render() {
@@ -207,99 +201,49 @@ Page({
       }
     }
 
-    if (this._particles && this._particles.length) {
-      this._particles = this._particles.filter(pt => {
-        const age = (now - pt.born) / pt.dur;
-        if (age >= 1) return false;
-        pt.x += pt.vx;
-        pt.y += pt.vy;
-        pt.vy += 0.07;
-        pt.rot += pt.vrot;
-        pt.alpha = 1 - age * age;
-        return true;
-      });
+    const a = this._animation;
+    const flight = a && Motion.transferFrame(this._board, this._metrics, a, now);
+    const lift = Motion.liftAt(this._lift, now);
+    const lifting = this._lift && now - this._lift.start < Motion.PICKUP;
+    if (this._lift && this._lift.to === 0 && !lifting) {
+      if (!a) this._sound('rimTap', 0.84, 0.32, this._lift.rod);
+      this._lift = null;
     }
+    const gleam = this._seal && (now - this._seal.start) / 260;
+    if (this._seal && gleam >= 1) this._seal = null;
 
     Art.drawBoard(g, this._board, this._metrics, {
-      atlas: this._nutAtlas,
-      selected: this._selected,
-      hint: this._hint,
-      moving: this._animation,
-      shake: shakeOpt,
-      particles: this._particles,
-      capacity: this._level.capacity,
+      atlas: this._nutAtlas, capacity: this._level.capacity, selected: this._selected,
+      hint: this._hint, shake: shakeOpt, moving: a,
+      liftRod: this._lift ? this._lift.rod : this._selected,
+      lift: this._lift ? lift : (this._selected >= 0 ? 1 : 0),
+      capDrop: flight && flight.sealing && a.seals ? flight.settle : null,
+      gleamRod: this._seal && this._seal.rod, gleam,
     });
 
-    let needNextFrame = !!(this._shake || (this._particles && this._particles.length));
-
-    if (this._animation) {
-      const a = this._animation;
-      const count = a.count || Rules.transferCount(this._board, a.from, a.to, this._level.capacity) || 1;
-      const stagger = 62;
-      const flightMs = 310;
-      const elapsed = now - a.start;
-      const totalMs = flightMs + (count - 1) * stagger;
-      const from = this._metrics.positions[a.from], to = this._metrics.positions[a.to];
-      const r = this._metrics.radius;
-      const high = Math.min(from.top, to.top) - r * 0.75;
+    if (flight) {
       const color = Rules.top(this._board[a.from]);
-
-      // 为保证正确的遮挡顺序：先画已落向目标柱或高度较低的螺母，再画更高处的螺母
-      const items = [];
-      for (let m = 0; m < count; m++) {
-        const srcLevel = this._board[a.from].length - 1 - m;
-        const dstLevel = this._board[a.to].length + m;
-        const y0 = from.y - r * 0.6 - srcLevel * from.step - r * 0.72;
-        const y1 = to.y - r * 0.6 - dstLevel * to.step;
-        const t = Math.max(0, Math.min(1, (elapsed - m * stagger) / flightMs));
-        const variant = a.from + srcLevel;
-        const endVariant = a.to + dstLevel;
-        const turn = Math.PI * 2 / 3 + (endVariant % 3 - variant % 3) * Math.PI / 18;
-        const angle = turn * t * t * (3 - 2 * t);
-        let x, y, floating;
-        if (t <= 0) {
-          x = from.x;
-          y = y0;
-          floating = y < from.top;
-        } else if (t < 0.24) {
-          const k = 1 - Math.pow(1 - t / 0.24, 2);
-          x = from.x;
-          y = y0 + (high - y0) * k;
-          floating = y < from.top;
-        } else if (t < 0.72) {
-          const k = (t - 0.24) / 0.48;
-          const s = k * k * (3 - 2 * k);
-          x = from.x + (to.x - from.x) * s;
-          y = high - Math.sin(k * Math.PI) * r * 0.48;
-          floating = true;
-        } else {
-          const k = (t - 0.72) / 0.28;
-          const ease = k * k;
-          x = to.x;
-          y = high + (y1 - high) * ease;
-          floating = y < to.top;
-        }
-        items.push({ variant, x, y, angle, floating });
-      }
-      // y 较大（靠下）的螺母先画，靠上的后画，符合从底到顶的叠放遮挡
-      items.sort((u, v) => v.y - u.y);
-      items.forEach(it => {
-        Art.drawNut(g, it.x, it.y, r, color, it.variant, {
-          atlas: this._nutAtlas,
-          exposed: !it.floating,
-          angle: it.angle,
-          floating: it.floating,
-          lifted: it.floating,
+      for (const nut of flight.nuts) {
+        Art.drawNut(g, nut.x, nut.y, this._metrics.radius, color, nut.variant, {
+          atlas: this._nutAtlas, exposed: !nut.floating, angle: nut.angle,
+          floating: nut.floating, tilt: nut.tilt,
         });
-      });
-
-      if (elapsed >= totalMs) {
-        this._finishMove();
-        return;
       }
-      needNextFrame = true;
+      // 声音使用画面同一时间轴。低帧率下合并错过的敲击，避免补播成一团。
+      if (flight.inserting && !a.threaded) {
+        a.threaded = true;
+        if (!flight.contacts) this._sound('thread', 1, 0.63, a.to);
+      }
+      if (flight.contacts > a.contacts) {
+        const layer = this._board[a.to].length + flight.contacts;
+        a.contacts = flight.contacts;
+        this._sound(layer === 1 ? 'baseTap' : 'rimTap', 0.95 + layer * 0.025, 0.83, a.to);
+        if (!a.seals && a.contacts === a.count) this._vibrate('light');
+      }
+      if (flight.done) { this._finishMove(); return; }
     }
 
+    const needNextFrame = flight || lifting || this._shake || this._seal;
     if (needNextFrame && this._canvas) {
       this._raf = this._canvas.requestAnimationFrame(() => {
         this._raf = null;
@@ -360,19 +304,16 @@ Page({
 
     // 若当前有提示高亮且未选中柱子，直接点击提示终点也可一步执行提示
     if (this._selected < 0 && this._hint && index === this._hint.to && Rules.canMove(this._board, this._hint.from, this._hint.to, this._level.capacity)) {
-      const from = this._hint.from;
-      const count = Rules.transferCount(this._board, from, index, this._level.capacity);
-      this._hint = null;
-      this._animation = { from, to: index, count, start: Date.now() };
-      this._render();
+      this._beginTransfer(this._hint.from, index);
       return;
     }
 
     this._hint = null;
     if (this._selected === index) {
+      const now = Date.now();
+      this._lift = { rod: index, from: Motion.liftAt(this._lift, now), to: 0, start: now };
       this._selected = -1;
       this.setData({ selectedColorHex: '', selectedColorName: '', selectedColorIndex: 0, tip: '已放回，点柱顶重新选择' });
-      this._sound('move', 0.85, 0.25);
       this._render();
       return;
     }
@@ -381,32 +322,31 @@ Page({
       const reason = this._board[index].length === this._level.capacity ? '这根柱子满了，换一根试试' : '只能放到空柱，或顶端颜色相同的柱子';
       this._shake = { rod: index, start: Date.now() };
       this.setData({ tip: reason });
-      this._sound('move', 0.65, 0.35);
+      this._sound('baseTap', 0.67, 0.40);
       this._vibrate('light');
       this._render();
       return;
     }
-    const count = Rules.transferCount(this._board, this._selected, index, this._level.capacity);
-    this._animation = { from: this._selected, to: index, count, start: Date.now() };
-    this._selected = -1;
-    this.setData({ selectedColorHex: '', selectedColorName: '', selectedColorIndex: 0 });
-    this._render();
+    this._beginTransfer(this._selected, index);
   },
 
   _select(index) {
     if (!this._board[index].length) {
       this._shake = { rod: index, start: Date.now() };
       this.setData({ tip: '先点有螺母的柱子，选择顶端的同色螺母' });
-      this._sound('move', 0.7, 0.25);
+      this._sound('baseTap', 0.75, 0.30);
       this._render();
       return;
     }
     if (Rules.isComplete(this._board[index], this._level.capacity)) {
       this.setData({ tip: '✦ 这根柱子已归色封帽，整理其余柱子即可' });
-      this._sound('ding', 1.15, 0.3);
+      this._sound('brassCap', 1.04, 0.35);
       this._render();
       return;
     }
+    const now = Date.now();
+    const lift = this._lift && this._lift.rod === index ? Motion.liftAt(this._lift, now) : 0;
+    this._lift = { rod: index, start: now, from: lift, to: 1 };
     this._selected = index;
     const c = Rules.top(this._board[index]);
     const run = Rules.topRun(this._board[index]);
@@ -418,8 +358,7 @@ Page({
       selectedColorIndex: (c % Art.PALETTE.length) + 1,
       tip: `已抬起 ${run} 枚${colorName}色螺母，点亮圈放下`,
     });
-    this._sound('rotate', 1.2, 0.32);
-    this._vibrate('light');
+    this._sound('unthread', 1.05 - run * 0.025, 0.83, index);
     this._render();
   },
 
@@ -446,16 +385,18 @@ Page({
 
     const movedColor = Rules.top(next[a.to]);
     const rodCompleted = Rules.isComplete(next[a.to], this._level.capacity);
-    if (rodCompleted) {
-      this._spawnCompleteParticles(a.to, movedColor);
-      this._sound('ding', 1, 0.65);
+    const solved = Rules.isSolved(next, this._level.capacity);
+    if (rodCompleted && this._active) {
+      this._seal = { rod: a.to, start: Date.now() };
+      this._sound(solved ? 'finished' : 'brassCap', 1, 0.85, a.to);
       this._vibrate('medium');
-    } else {
-      this._sound('lock', 0.88 + next[a.to].length * 0.06, 0.6);
+    } else if (this._active && a.contacts !== a.count) {
+      const base = this._history[steps - 1][a.to].length === 0;
+      this._sound(base ? 'baseTap' : 'rimTap', 1, 0.70, a.to);
       this._vibrate('light');
     }
 
-    if (Rules.isSolved(next, this._level.capacity)) {
+    if (solved) {
       const i = this._level.index;
       const prevBest = this._save.best[i] || 0;
       const isNewBest = !prevBest || steps < prevBest;
@@ -470,7 +411,6 @@ Page({
         starTitle: STAR_TITLES[stars] || '顺理成章',
         tip: '颜色归位，木作完成！',
       });
-      this._sound('win', 1, 0.65);
     } else {
       const stuck = Rules.legalMoves(next, this._level.capacity).length === 0;
       const cName = (Art.COLOR_NAMES && Art.COLOR_NAMES[movedColor % Art.COLOR_NAMES.length]) || `${movedColor + 1}号`;
@@ -492,6 +432,8 @@ Page({
     if (!this._history.length || this.data.gameState !== 'playing') return;
     this._clearHintWork();
     this._board = this._history.pop();
+    this._lift = null;
+    this._seal = null;
     this._selected = -1;
     this._hint = null;
     this._shake = null;
@@ -532,6 +474,7 @@ Page({
 
   onHint() {
     if (this._animation || this.data.hintBusy || this.data.gameState !== 'playing') return;
+    this._lift = null;
     this._tipBeforeHint = this._selected >= 0 ? '先选一根柱子，再点空柱或顶端同色的柱子' : this.data.tip;
     this._selected = -1;
     this.setData({ hintBusy: true, selectedColorHex: '', selectedColorName: '', selectedColorIndex: 0, tip: '正在寻找整理路线…' });
@@ -610,6 +553,7 @@ Page({
   onCloseHelp() { this.setData({ showHelp: false }); },
   onMute() {
     const muted = !this.data.muted;
+    if (muted && this._sfx) this._sfx.stopAll();
     this._save.muted = muted;
     this.setData({ muted });
     this._persist();
@@ -627,14 +571,19 @@ Page({
     if (!this._audio && !this.data.muted) {
       try {
         this._audio = wx.createWebAudioContext();
-        this._sfx = createWoodPlayer(this._audio, ['move', 'rotate', 'lock', 'ding', 'undo', 'win']);
+        this._sfx = createWoodPlayer(this._audio, ['unthread', 'thread', 'baseTap', 'rimTap', 'brassCap', 'undo', 'finished']);
       } catch (e) { this._audio = null; this._sfx = null; }
     }
     if (this._audio && this._audio.resume) {
       try { this._audio.resume(); } catch (e) {}
     }
   },
-  _sound(name, rate, vol) { if (!this.data.muted && this._active && this._sfx) this._sfx.play(name, rate, vol); },
+  _sound(name, rate, vol, rod) {
+    if (this.data.muted || !this._active || !this._sfx) return;
+    const p = this._metrics && this._metrics.positions[rod];
+    const pan = p ? (p.x / this._metrics.width - 0.5) * 0.65 : 0;
+    this._sfx.play(name, rate, vol, pan);
+  },
 
   onShareAppMessage() {
     const base = { title: `木螺母归色 · 第 ${this.data.level} 关，一起慢慢整理`, path: '/pages/nut-sort/index' };

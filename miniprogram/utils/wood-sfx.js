@@ -329,9 +329,41 @@ const RECIPES = {
 
 const SFX_NAMES = Object.keys(RECIPES);
 
+// 这些短采样只由归色页预热，其他游戏沿用自己的音色表。
+const NUT_RECIPES = {
+  unthread: { dur: 0.14, peak: 0.32, drive: 1, make(out, sr, r) {
+    addNoise(out, sr, 0, { dur: 0.105, f: 730, fTo: 1450, q: 1.2, gain: 0.56, attack: 0.014, jitter: 0.5 }, r);
+    impact(out, sr, 0.018, { f: 865, hard: 0.30, gain: 0.55 }, r);
+    impact(out, sr, 0.062, { f: 1130, hard: 0.25, gain: 0.21 }, r);
+  } },
+  thread: { dur: 0.115, peak: 0.23, drive: 1, make(out, sr, r) {
+    addNoise(out, sr, 0, { dur: 0.10, f: 1670, fTo: 620, q: 1.25, gain: 0.7, attack: 0.008, jitter: 0.6 }, r);
+    impact(out, sr, 0.028, { f: 1180, hard: 0.23, gain: 0.21 }, r);
+  } },
+  baseTap: { dur: 0.18, peak: 0.53, drive: 1.12, make(out, sr, r) {
+    impact(out, sr, 0, { f: 410, hard: 0.53, gain: 0.95 }, r);
+    thump(out, sr, 0.002, { f: 182, tau: 0.032, gain: 0.63 });
+  } },
+  rimTap: { dur: 0.11, peak: 0.44, drive: 1, make(out, sr, r) {
+    impact(out, sr, 0, { f: 720, hard: 0.57, gain: 1 }, r);
+    impact(out, sr, 0.009, { f: 1010, hard: 0.31, gain: 0.22 }, r);
+  } },
+  brassCap: { dur: 0.36, peak: 0.46, drive: 1, make(out, sr, r) {
+    impact(out, sr, 0, { f: 590, hard: 0.45, gain: 0.62 }, r);
+    addModes(out, sr, 0.003, [
+      { f: 1175, a: 0.65, tau: 0.073 }, { f: 2978, a: 0.21, tau: 0.036 },
+      { f: 4370, a: 0.1, tau: 0.018 },
+    ], 0.82);
+  } },
+  finished: { dur: 0.68, peak: 0.48, drive: 1, make(out, sr, r) {
+    impact(out, sr, 0, { f: 680, hard: 0.50, gain: 0.60 }, r);
+    [587.33, 739.99, 880].forEach((f, i) => marimba(out, sr, 0.025 + i * 0.09, f, 0.72, 0.43, r));
+  } },
+};
+
 // 渲染一个音效,返回 Float32Array(单声道)
 function renderSfx(name, sr, seed) {
-  const rc = RECIPES[name];
+  const rc = RECIPES[name] || NUT_RECIPES[name];
   const out = new Float32Array(Math.ceil(rc.dur * sr));
   rc.make(out, sr, rng(seed === undefined ? name.length * 7919 + 13 : seed));
   // 软饱和 + 尾部 15ms 淡出 + 归一化到目标峰值
@@ -356,7 +388,7 @@ function createWoodPlayer(wac, names, busGain) {
   const bufs = {};
   let bus = null;
   const build = name => {
-    if (bufs[name] || !RECIPES[name]) return bufs[name];
+    if (bufs[name] || !(RECIPES[name] || NUT_RECIPES[name])) return bufs[name];
     const data = renderSfx(name, wac.sampleRate);
     const buf = wac.createBuffer(1, data.length, wac.sampleRate);
     const ch = buf.getChannelData(0);
@@ -390,7 +422,13 @@ function createWoodPlayer(wac, names, busGain) {
     return bus;
   };
   return {
-    play(name, rate, vol) {
+    stopAll() {
+      if (!bus) return;
+      bus.gain.value = 0;
+      if (bus.disconnect) bus.disconnect();
+      bus = null;
+    },
+    play(name, rate, vol, pan) {
       try {
         const buf = build(name);
         if (!buf) return;
@@ -400,7 +438,14 @@ function createWoodPlayer(wac, names, busGain) {
         const g = wac.createGain();
         g.gain.value = vol === undefined ? 1 : vol;
         src.connect(g);
-        g.connect(getBus());
+        if (pan && wac.createStereoPanner) {
+          const stereo = wac.createStereoPanner();
+          stereo.pan.value = pan;
+          g.connect(stereo);
+          stereo.connect(getBus());
+        } else {
+          g.connect(getBus());
+        }
         src.start();
       } catch (e) {}
     },

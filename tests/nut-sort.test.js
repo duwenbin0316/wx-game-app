@@ -291,3 +291,35 @@ test('星级评定、满柱防误触、动画连点结算与提示一步落子',
   assert.ok(page.data.tip.includes('封帽'));
 });
 
+
+test('跨排搬运从源杆连续起步，成组螺母分别接触后落在正确层高', () => {
+  const { transferFrame } = require('../miniprogram/utils/nut-motion');
+  const board = [[0, 1, 1], [], [], [], [], []];
+  const metrics = Art.layout(375, 460, 6, 4);
+  for (const [from, to] of [[0, 4], [4, 0]]) {
+    const rods = board.map(() => []);
+    rods[from] = [0, 1, 1];
+    const move = { from, to, count: 2, start: 100, lift: 0.4 };
+    let previous = transferFrame(rods, metrics, move, 100);
+    assert.equal(previous.contacts, 0);
+    const src = metrics.positions[from], dst = metrics.positions[to];
+    const topNut = previous.nuts.find(n => n.variant === from + 2);
+    assert.ok(Math.abs(topNut.y - (src.y - src.radius * (0.6 + 0.72 * move.lift) - src.step * 2)) < 0.001);
+    const hits = [];
+    for (let ms = 1; !previous.done && ms < 1500; ms++) {
+      const frame = transferFrame(rods, metrics, move, ms + 100);
+      for (const nut of frame.nuts) {
+        const last = previous.nuts.find(n => n.variant === nut.variant);
+        assert.ok(Math.hypot(nut.x - last.x, nut.y - last.y) < src.radius * 0.15);
+      }
+      if (frame.contacts !== previous.contacts) hits.push(frame.contacts);
+      previous = frame;
+    }
+    assert.deepEqual(hits, [1, 2]);
+    assert.ok(previous.done);
+    previous.nuts.forEach((nut, layer) => {
+      assert.equal(nut.x, dst.x);
+      assert.ok(Math.abs(nut.y - (dst.y - dst.radius * 0.6 - layer * dst.step)) < 0.001);
+    });
+  }
+});

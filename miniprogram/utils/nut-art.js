@@ -58,10 +58,10 @@ function drawNut(g, x, y, r, color, variant = 0, opts = {}) {
   const angle = (opts.angle || 0) + (variant % 3) * Math.PI / 18;
   const base = PALETTE[color];
   g.save();
-  if (opts.lifted) {
-    ellipse(g, x + r * 0.09, y + r * 1.35, r * 0.78, r * 0.22);
-    g.fillStyle = 'rgba(56, 43, 30, 0.16)';
-    g.fill();
+  if (opts.tilt) {
+    g.translate(x, y);
+    g.rotate(opts.tilt);
+    g.translate(-x, -y);
   }
   if (opts.atlas) {
     const frame = Math.round(angle * 18 / Math.PI) % 6;
@@ -235,7 +235,7 @@ function drawStage(g, metrics, atlas) {
 }
 
 // 满柱完成时顶部温润的金色木塞球
-function drawFinialCap(g, x, y, r) {
+function drawFinialCap(g, x, y, r, gleam) {
   const capR = r * 0.34;
   g.save();
   ellipse(g, x, y + 2, capR * 1.05, capR * 0.45);
@@ -248,6 +248,16 @@ function drawFinialCap(g, x, y, r) {
   ellipse(g, x, y - capR * 0.15, capR, capR * 0.65);
   g.fillStyle = grad;
   g.fill();
+  if (gleam > 0 && gleam < 1) {
+    g.clip();
+    g.beginPath();
+    const lightX = x + capR * (gleam * 3 - 1.5);
+    g.moveTo(lightX, y - capR);
+    g.lineTo(lightX - capR * 0.45, y + capR);
+    g.strokeStyle = 'rgba(255, 250, 218, 0.68)';
+    g.lineWidth = capR * 0.34;
+    g.stroke();
+  }
   g.restore();
 }
 
@@ -255,7 +265,8 @@ function drawBoard(g, board, metrics, opts = {}) {
   const { positions, radius: r, step } = metrics;
   const selected = opts.selected !== undefined ? opts.selected : -1;
   const capacity = opts.capacity || 4;
-  const selectedRod = selected >= 0 ? board[selected] : null;
+  const liftRod = opts.liftRod === undefined ? selected : opts.liftRod;
+  const selectedRod = liftRod >= 0 ? board[liftRod] : null;
   const selectedRun = selectedRod ? topRunCount(selectedRod) : 0;
   const movingCount = (opts.moving && opts.moving.count) || 1;
 
@@ -291,38 +302,33 @@ function drawBoard(g, board, metrics, opts = {}) {
     }
 
     // 从底到顶严丝合缝叠放螺母
-    const liftedCount = opts.moving && i === opts.moving.from ? movingCount : (selected === i ? selectedRun : 0);
+    const liftFraction = opts.lift === undefined ? 1 : opts.lift;
+    const lifting = i === liftRod && liftFraction > 0;
+    const liftedCount = opts.moving && i === opts.moving.from ? movingCount : (lifting ? selectedRun : 0);
     rod.forEach((color, level) => {
       if (opts.moving && i === opts.moving.from && level >= rod.length - movingCount) return;
-      const isLiftedGroup = selected === i && level >= rod.length - selectedRun;
-      const lift = isLiftedGroup ? r * 0.72 : 0;
+      const isLiftedGroup = lifting && level >= rod.length - selectedRun;
+      const lift = isLiftedGroup ? r * 0.72 * liftFraction : 0;
+      const y = p.y - r * 0.6 - level * step;
+      if (isLiftedGroup && level === rod.length - selectedRun) {
+        ellipse(g, p.x + lift * 0.18, y + r * 0.59, r * 0.82, r * 0.28);
+        g.fillStyle = 'rgba(59, 40, 24, ' + (0.20 * liftFraction) + ')';
+        g.fill();
+      }
       const dx = level >= rod.length - Math.max(1, selected === i ? selectedRun : 1) ? shakeX : 0;
-      drawNut(g, p.x + dx, p.y - r * 0.6 - level * step - lift, r, color, i + level, {
+      drawNut(g, p.x + dx, y - lift, r, color, i + level, {
         atlas: opts.atlas,
-        lifted: isLiftedGroup && level === rod.length - selectedRun,
-        floating: isLiftedGroup,
-        exposed: level === rod.length - liftedCount - 1,
-        complete,
+        floating: y - lift < p.top,
+        exposed: level === rod.length - liftedCount - 1 || (isLiftedGroup && level === rod.length - 1),
       });
     });
 
-    // 满柱完成加盖小金塞
-    if (complete) {
-      drawFinialCap(g, p.x, p.top - 1, r);
+    const seating = opts.moving && opts.moving.to === i && opts.capDrop != null;
+    if (complete || seating) {
+      const lift = seating ? r * 0.61 * (1 - opts.capDrop * opts.capDrop) : 0;
+      drawFinialCap(g, p.x, p.top - 1 - lift, r, opts.gleamRod === i ? opts.gleam : 0);
     }
   });
-
-  if (opts.particles && opts.particles.length) {
-    opts.particles.forEach(pt => {
-      g.save();
-      g.globalAlpha = Math.max(0, Math.min(1, pt.alpha));
-      g.fillStyle = pt.color;
-      g.translate(pt.x, pt.y);
-      g.rotate(pt.rot || 0);
-      g.fillRect(-pt.size / 2, -pt.size / 2, pt.size, pt.size * 0.65);
-      g.restore();
-    });
-  }
 }
 
 module.exports = { PALETTE, COLOR_NAMES, drawNut, layout, drawStage, drawBoard };
