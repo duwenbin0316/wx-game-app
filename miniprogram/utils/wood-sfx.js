@@ -329,8 +329,20 @@ const RECIPES = {
 
 const SFX_NAMES = Object.keys(RECIPES);
 
-// 这些短采样只由归色页预热，其他游戏沿用自己的音色表。
-const NUT_RECIPES = {
+// 各小游戏按需预热专用音色。
+const LOCAL_RECIPES = {
+  porePop: { dur: 0.16, peak: 0.50, drive: 1.12, make(out, sr, r) {
+    let phase = 0;
+    for (let i = 0; i < out.length; i++) {
+      const t = i / sr;
+      const hz = 185 + 720 * Math.exp(-t * 93);
+      phase += 2 * Math.PI * hz / sr;
+      const env = Math.min(1, t / 0.002) * Math.exp(-t * 49);
+      out[i] = (Math.sin(phase) + 0.16 * Math.sin(phase * 2)) * env;
+    }
+    addNoise(out, sr, 0.003, { dur: 0.021, f: 1500, fTo: 520, attack: 0.003, q: 1.1, gain: 0.26 }, r);
+    thump(out, sr, 0.013, { f: 172, tau: 0.022, gain: 0.22 });
+  } },
   unthread: { dur: 0.14, peak: 0.32, drive: 1, make(out, sr, r) {
     addNoise(out, sr, 0, { dur: 0.105, f: 730, fTo: 1450, q: 1.2, gain: 0.56, attack: 0.014, jitter: 0.5 }, r);
     impact(out, sr, 0.018, { f: 865, hard: 0.30, gain: 0.55 }, r);
@@ -363,7 +375,7 @@ const NUT_RECIPES = {
 
 // 渲染一个音效,返回 Float32Array(单声道)
 function renderSfx(name, sr, seed) {
-  const rc = RECIPES[name] || NUT_RECIPES[name];
+  const rc = RECIPES[name] || LOCAL_RECIPES[name];
   const out = new Float32Array(Math.ceil(rc.dur * sr));
   rc.make(out, sr, rng(seed === undefined ? name.length * 7919 + 13 : seed));
   // 软饱和 + 尾部 15ms 淡出 + 归一化到目标峰值
@@ -388,7 +400,7 @@ function createWoodPlayer(wac, names, busGain) {
   const bufs = {};
   let bus = null;
   const build = name => {
-    if (bufs[name] || !(RECIPES[name] || NUT_RECIPES[name])) return bufs[name];
+    if (bufs[name] || !(RECIPES[name] || LOCAL_RECIPES[name])) return bufs[name];
     const data = renderSfx(name, wac.sampleRate);
     const buf = wac.createBuffer(1, data.length, wac.sampleRate);
     const ch = buf.getChannelData(0);

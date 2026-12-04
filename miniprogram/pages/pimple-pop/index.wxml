@@ -1,0 +1,29 @@
+<view class="studio">
+  <view class="head">
+    <view>
+      <text class="round">第 {{round}} 张</text>
+      <text class="face-name">{{name}}</text>
+    </view>
+    <view class="sound" bindtap="onMute" aria-role="button" aria-label="{{muted ? '开启声音与震动' : '关闭声音与震动'}}">
+      <view class="wave {{muted ? 'wave-off' : ''}}"><view></view><view></view><view></view></view>
+      <text>{{muted ? '静音' : '有声'}}</text>
+    </view>
+  </view>
+  <view class="worktop">
+    <canvas id="cheek" class="cheek" type="2d" disable-scroll="{{true}}"
+      bindtouchstart="onPress" catchtouchmove="onMove" bindtouchend="onRelease" bindtouchcancel="onCancel"></canvas>
+    <view wx:if="{{failed}}" class="retry" bindtap="_measure">重新载入画布</view>
+  </view>
+  <view class="controls">
+    <text class="tip">{{tip}}</text>
+    <view class="control-row">
+      <view>
+        <view class="counter"><text>已清理</text><text class="count">{{cleared}} / {{total}}</text></view>
+        <view class="track">
+          <view wx:for="{{dots}}" wx:key="*this" class="pip {{index < cleared ? 'filled' : ''}}"></view>
+        </view>
+      </view>
+      <view class="next" bindtap="onNext" aria-role="button">{{complete ? '再来一张' : '换张脸'}}<text class="arrow">›</text></view>
+    </view>
+  </view>
+</view>

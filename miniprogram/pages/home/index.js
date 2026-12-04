@@ -34,6 +34,13 @@ Page({
         url: '/pages/tetris/index'
       },
       {
+        id: 'pimple-pop',
+        icon: '🍑',
+        name: '噗叽挤痘',
+        desc: '按住软脸蛋，听痘芯噗地弹出来',
+        url: '/pages/pimple-pop/index'
+      },
+      {
         id: 'nut-sort',
         icon: '🔩',
         name: '木螺母归色',
