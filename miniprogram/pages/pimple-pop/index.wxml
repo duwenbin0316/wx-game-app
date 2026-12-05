@@ -1,29 +1,32 @@
 <view class="studio">
   <view class="head">
-    <view>
-      <text class="round">第 {{round}} 张</text>
+    <view class="title-block">
+      <text class="round">护理区 {{round}}{{complete ? '' : ' · ' + coreName}}</text>
       <text class="face-name">{{name}}</text>
     </view>
-    <view class="sound" bindtap="onMute" aria-role="button" aria-label="{{muted ? '开启声音与震动' : '关闭声音与震动'}}">
-      <view class="wave {{muted ? 'wave-off' : ''}}"><view></view><view></view><view></view></view>
+    <view class="sound" bindtap="onMute" aria-role="button">
+      <view class="wave {{muted ? 'silent' : ''}}"><view></view><view></view><view></view></view>
       <text>{{muted ? '静音' : '有声'}}</text>
     </view>
   </view>
   <view class="worktop">
-    <canvas id="cheek" class="cheek" type="2d" disable-scroll="{{true}}"
-      bindtouchstart="onPress" catchtouchmove="onMove" bindtouchend="onRelease" bindtouchcancel="onCancel"></canvas>
-    <view wx:if="{{failed}}" class="retry" bindtap="_measure">重新载入画布</view>
+    <canvas id="cheek" class="cheek" type="2d" disable-scroll="{{true}}" bindtouchstart="onPress"
+      catchtouchmove="onMove" bindtouchend="onRelease" bindtouchcancel="onCancel"></canvas>
+    <view wx:if="{{failed}}" class="retry" bindtap="_measure">重新载入检视镜</view>
   </view>
-  <view class="controls">
+  <view class="drawer">
+    <view class="tool-row">
+      <view class="tool-chip {{!pullMode && !complete ? 'active' : ''}}"><text class="step-num">01</text> 指腹推挤</view>
+      <view class="join"></view>
+      <view class="tool-chip {{pullMode ? 'active' : ''}}"><text class="step-num">02</text> 镊尖夹取</view>
+    </view>
     <text class="tip">{{tip}}</text>
-    <view class="control-row">
-      <view>
-        <view class="counter"><text>已清理</text><text class="count">{{cleared}} / {{total}}</text></view>
-        <view class="track">
-          <view wx:for="{{dots}}" wx:key="*this" class="pip {{index < cleared ? 'filled' : ''}}"></view>
-        </view>
+    <view class="foot">
+      <view class="progress">
+        <view class="counter">已取出 <text class="count">{{cleared}} / {{total}}</text></view>
+        <view class="track"><view wx:for="{{samples}}" wx:key="index" class="well"><view wx:if="{{item.done}}" class="sample sample-{{item.kind}}"><view></view></view></view></view>
       </view>
-      <view class="next" bindtap="onNext" aria-role="button">{{complete ? '再来一张' : '换张脸'}}<text class="arrow">›</text></view>
+      <view class="next" bindtap="onNext" aria-role="button">{{complete ? '下一处' : '换个区域'}} <text>›</text></view>
     </view>
   </view>
 </view>

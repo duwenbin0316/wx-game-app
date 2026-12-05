@@ -22,54 +22,84 @@ function game(storage = {}) {
   return { page, advance: t => { now += t; }, point, storage };
 }
 
-test('每张脸的目标分开，窄屏和大屏都能命中，布局可从存档重建', () => {
-  for (let round = 1; round <= 32; round++) {
-    const spots = Board.makeBoard(round);
-    assert.deepEqual(spots, Board.makeBoard(round));
-    assert.equal(new Set(spots.map(p => p.kind)).size, 3);
-    for (const scale of [Board.layout(320, 270).scale, Board.layout(430, 600).scale]) {
-      spots.forEach((p, i) => {
-        assert.equal(Board.hitSpot(spots, 0, p.x, p.y, scale), i);
-        assert.equal(Board.hitSpot(spots, 1 << i, p.x, p.y, scale), -1);
-      });
-    }
-  }
-});
+function touchSequence(page, from, to) {
+  page.onPress({ touches: [from] });
+  page.onMove({ touches: [to] });
+  page.onRelease({ changedTouches: [to] });
+}
 
-test('提早松手、移动出界、多指及后台中断均不清除目标', () => {
+test('推多少露多少，长按不增长，退回和重复的 move 不会重复累计', () => {
   const { page, point, advance } = game();
-  const t = point(0);
-  const press = () => page.onPress({ touches: [t] });
-  press(); advance(100); page.onRelease({ changedTouches: [t] });
-  assert.equal(page.data.cleared, 0);
-  press(); page.onMove({ touches: [{ ...t, x: t.x + 50 }] });
-  assert.equal(page._press, null);
-  press(); page.onPress({ touches: [t, { ...t, identifier: 4 }] });
-  assert.equal(page._press, null);
-  press(); page.onHide(); advance(2000); page.onShow();
-  page.onRelease({ changedTouches: [t] });
+  const p = page._spots[0], a = { ...point(0), x: p.x - 18 }, b = { ...a, x: a.x + 8 };
+  page.onPress({ touches: [a] });
+  advance(5000);
+  assert.equal(p.exposed, 0);
+  page.onMove({ touches: [b] });
+  const partial = p.exposed;
+  assert.ok(partial > 0 && partial < 1);
+  page.onMove({ touches: [b] });
+  page.onRelease({ changedTouches: [a] });
+  assert.equal(p.exposed, partial);
+  page.onPress({ touches: [a] });
+  page.onMove({ touches: [{ ...a, y: a.y + 35 }] });
+  assert.equal(p.exposed, partial);
+  assert.equal(page._gesture, null);
+});
+
+test('两指合拢可露头，同一手势不自动拔出；失去触点后停止接收位移', () => {
+  const { page, point } = game();
+  const tips = gap => [-1, 1].map((s, i) => ({ ...point(0), x: point(0).x + s * gap / 2, identifier: i }));
+  page.onPress({ touches: tips(78) });
+  page.onMove({ touches: tips(64).reverse() });
+  const partial = page._spots[0].exposed;
+  assert.ok(partial > 0 && partial < 1);
+  page.onMove({ touches: [tips(64)[0]] });
+  page.onMove({ touches: tips(40) });
+  assert.equal(page._spots[0].exposed, partial);
+  page.onPress({ touches: tips(78) });
+  page.onMove({ touches: tips(34) });
+  assert.equal(page._spots[0].exposed, 1);
+  assert.equal(page.data.pullMode, true);
   assert.equal(page.data.cleared, 0);
 });
 
-test('按压满时只记一次，退出后恢复，整张清好后可再开一张', () => {
-  const { page, point, advance, storage } = game();
-  page.onMute();
-  for (let i = 0; i < page._spots.length; i++) {
-    const t = point(i);
-    page.onPress({ touches: [t] });
-    advance(page._spots[i].hold);
-    page.onRelease({ changedTouches: [t] });
-    page.onRelease({ changedTouches: [t] });
-    assert.equal(page.data.cleared, i + 1);
-  }
+test('半截松手和切后台可续拔；实际脱离才清除且只计一次', () => {
+  const { page, point, storage } = game();
+  const p = page._spots[0], a = point(0);
+  touchSequence(page, { ...a, x: a.x - 16 }, { ...a, x: a.x + 12 });
+  const end = { ...Board.tip(p), identifier: 3 };
+  page.onPress({ touches: [end] });
+  page.onMove({ touches: [{ ...end, y: end.y + 16 }] });
+  assert.equal(p.dy, 0);
+  page.onMove({ touches: [{ ...end, y: end.y - 15 }] });
+  page.onHide();
   const restored = game(storage).page;
-  assert.equal(restored.data.complete, true);
-  assert.equal(restored.data.muted, true);
-  restored.onNext();
-  assert.equal(restored.data.round, 2);
-  assert.equal(restored.data.cleared, 0);
-  assert.equal(restored.data.complete, false);
-  assert.equal(game(storage).page.data.round, 2);
+  assert.equal(restored._spots[0].dy, p.dy);
+  assert.ok(p.dy < 0 && !p.done);
+  const tip = { ...Board.tip(p), identifier: 3 };
+  touchSequence(restored, tip, { ...tip, y: tip.y - 80 });
+  restored.onRelease({ changedTouches: [tip] });
+  assert.equal(restored.data.cleared, 1);
+  assert.equal(game(storage).page.data.cleared, 1);
+});
+
+test('清完整区、换区及旧版静音设置', () => {
+  const { page, storage } = game({ pimple_pop_v1: { round: 2, muted: true, mask: 63 } });
+  assert.equal(page.data.round, 2);
+  assert.equal(page.data.muted, true);
+  assert.equal(page.data.cleared, 0);
+  for (const p of page._spots) {
+    const a = { x: p.x, y: p.y, identifier: 0 };
+    touchSequence(page, a, { ...a, x: a.x + 45 });
+    const tip = { ...Board.tip(p), identifier: 0 };
+    touchSequence(page, tip, { ...tip, y: tip.y - 90 });
+  }
+  assert.equal(page.data.complete, true);
+  assert.equal(game(storage).page.data.complete, true);
+  page.onNext();
+  assert.equal(page.data.round, 3);
+  assert.equal(page.data.cleared, 0);
+  assert.equal(page.data.complete, false);
 });
 
 test('噗声在两种常用采样率下有可听瞬态，尾部回到零', () => {
@@ -79,21 +109,4 @@ test('噗声在两种常用采样率下有可听瞬态，尾部回到零', () =>
     assert.ok(data.some(v => Math.abs(v) > 0.4));
     assert.equal(Math.abs(data[data.length - 1]), 0);
   }
-});
-
-test('双指夹在目标两侧，合拢才出芯，停住或提前抬手不会误挤', () => {
-  const { page, point, advance } = game();
-  const tips = gap => [-1, 1].map((side, i) => ({ ...point(0), x: point(0).x + side * gap / 2, identifier: i }));
-  page.onPress({ touches: tips(60) });
-  advance(5000);
-  assert.equal(page._pressure(Date.now()), 0);
-  page.onMove({ touches: tips(50) });
-  assert.ok(page._press.force > 0 && page._press.force < 1);
-  page.onRelease({ touches: [tips(50)[0]], changedTouches: [tips(50)[1]] });
-  assert.equal(page.data.cleared, 0);
-  page.onPress({ touches: tips(60) });
-  page.onMove({ touches: tips(30).reverse() });
-  assert.equal(page.data.cleared, 1);
-  page.onRelease({ changedTouches: tips(30) });
-  assert.equal(page.data.cleared, 1);
 });

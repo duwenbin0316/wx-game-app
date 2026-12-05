@@ -37,7 +37,7 @@ Page({
         id: 'pimple-pop',
         icon: '🍑',
         name: '噗叽挤痘',
-        desc: '按住软脸蛋，听痘芯噗地弹出来',
+        desc: '推开鼻翼毛孔，夹住黑头慢慢拔出',
         url: '/pages/pimple-pop/index'
       },
       {

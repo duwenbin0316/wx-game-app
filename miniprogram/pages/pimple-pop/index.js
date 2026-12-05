@@ -2,36 +2,35 @@ const Board = require('./board');
 const Art = require('./art');
 const { createWoodPlayer } = require('../../utils/wood-sfx');
 
-const SAVE_KEY = 'pimple_pop_v1';
-const RELEASE_MS = 460;
-const READY_TIP = '单指按住痘痘，或用两指向内捏';
-const clamp = n => Math.max(0, Math.min(1, n));
+const SAVE_KEY = 'pimple_extract_v2';
+const SQUEEZE = '从亮线旁向毛孔推，也可以用两指合拢';
+const CORE_NAMES = ['短芯', '弯芯', '深芯'];
+const PULL = '按住露出的深色尖端，向外慢慢拖';
+const SNAP_MS = 320;
 
 Page({
-  data: {
-    round: 1, name: '', cleared: 0, total: 0, dots: [], muted: false,
-    complete: false, tip: READY_TIP, failed: false,
-  },
+  data: { round: 1, name: '', cleared: 0, total: 0, samples: [], coreName: '', pullMode: false, muted: false,
+    complete: false, tip: SQUEEZE, failed: false },
 
   onLoad() {
     this._visible = true;
-    this._effects = new Map();
-    let saved;
-    try { saved = wx.getStorageSync(SAVE_KEY); } catch (e) {}
-    const round = saved && Number.isSafeInteger(saved.round) && saved.round > 0 ? saved.round : 1;
-    const mask = saved && Number.isInteger(saved.mask) && saved.mask >= 0 ? saved.mask : 0;
-    this.setData({ muted: !!(saved && saved.muted) });
-    this._open(round, mask);
+    let saved, legacy;
+    try {
+      saved = wx.getStorageSync(SAVE_KEY);
+      if (!saved) legacy = wx.getStorageSync('pimple_pop_v1');
+    } catch (e) {}
+    const progress = saved || legacy || {};
+    const round = Number.isSafeInteger(progress.round) && progress.round > 0 ? progress.round : 1;
+    this.setData({ muted: !!progress.muted });
+    this._open(round, saved && saved.spots);
   },
-
   onReady() { this._measure(); },
   onResize() { this._measure(); },
   onShow() { this._visible = true; this._paint(); },
   onHide() {
     this._visible = false;
-    this._cancelPress();
-    this._effects.clear();
-    this._rebound = null;
+    this._endGesture();
+    this._effect = null;
     this._stopFrame();
     if (this._player) this._player.stopAll();
   },
@@ -41,29 +40,32 @@ Page({
     if (this._audio) {
       try { this._audio.close(); } catch (e) {}
     }
-    this._audio = this._player = this._base = null;
+    this._audio = this._player = this._base = this._photo = null;
   },
 
-  _open(round, mask) {
-    this._spots = Board.makeBoard(round);
-    this._mask = mask & ((1 << this._spots.length) - 1);
-    this._face = Board.FACES[(round - 1) % Board.FACES.length];
-    this._press = this._rebound = null;
-    this._effects.clear();
-    this.setData({ round, name: this._face.name, total: this._spots.length, dots: this._spots.map((_, i) => i) });
-    this._syncCount();
+  _open(round, saved) {
+    this._spots = Board.makeBoard(round, saved);
+    const partial = this._spots.findIndex(p => !p.done && p.exposed > 0);
+    this._focus = partial >= 0 ? partial : this._spots.findIndex(p => !p.done);
+    this._gesture = this._effect = null;
+    this.setData({ round, name: Board.ZONES[(round - 1) % Board.ZONES.length],
+      total: this._spots.length });
+    this._sync();
     this._cacheBase();
     this._paint();
   },
-
-  _syncCount() {
-    const cleared = this._spots.reduce((n, _, i) => n + ((this._mask >> i) & 1), 0);
+  _sync() {
+    const cleared = this._spots.filter(p => p.done).length;
     const complete = cleared === this._spots.length;
-    this.setData({ cleared, complete, tip: complete ? '这一张清好啦，换张脸接着捏' : READY_TIP });
+    const p = this._spots[this._focus];
+    const pullMode = !!p && p.exposed === 1 && !p.done;
+    const samples = this._spots.map((spot, index) => ({ index, kind: spot.kind, done: spot.done }));
+    this.setData({ cleared, complete, samples, coreName: p ? CORE_NAMES[p.kind] : '', pullMode, tip: complete ? '这一片清干净了' : (pullMode ? PULL : SQUEEZE) });
   },
   _save() {
-    try { wx.setStorageSync(SAVE_KEY, { round: this.data.round, mask: this._mask, muted: this.data.muted }); }
-    catch (e) { console.warn('保存挤痘进度失败', e); }
+    const spots = this._spots.map(({ exposed, dx, dy, done }) => ({ exposed, dx, dy, done }));
+    try { wx.setStorageSync(SAVE_KEY, { round: this.data.round, muted: this.data.muted, spots }); }
+    catch (e) { console.warn('保存清理进度失败', e); }
   },
 
   _measure() {
@@ -76,7 +78,7 @@ Page({
         this.setData({ failed: true });
         return;
       }
-      this._cancelPress();
+      this._endGesture();
       this._stopFrame();
       this._canvas = info.node;
       this._ctx = info.node.getContext('2d');
@@ -87,6 +89,18 @@ Page({
       this._canvas.height = Math.round(info.height * this._dpr);
       this._ctx.scale(this._dpr, this._dpr);
       this._layout = Board.layout(info.width, info.height);
+      if (!this._photo && !this._loadingPhoto) {
+        this._loadingPhoto = true;
+        const image = this._canvas.createImage();
+        image.onload = () => {
+          if (this._disposed) return;
+          this._photo = image;
+          this._cacheBase();
+          this._paint();
+        };
+        image.onerror = () => { this._loadingPhoto = false; };
+        image.src = '/pages/pimple-pop/nose.jpg';
+      }
       this._cacheBase();
       this.setData({ failed: false });
       this._paint();
@@ -103,157 +117,142 @@ Page({
       g.scale(this._dpr, this._dpr);
       g.translate(m.x, m.y);
       g.scale(m.scale, m.scale);
-      Art.drawBase(g, this._face);
+      Art.drawBase(g, this._photo, this.data.round);
       this._base = base;
     } catch (e) {}
-  },
-
-  _paint() {
-    if (!this._visible || !this._ctx) return;
-    this._stopFrame();
-    const now = Date.now(), g = this._ctx, m = this._layout;
-    const press = this._press;
-    let pressure = this._pressure(now);
-    if (press && pressure >= 1) { this._pop(press.index, now); pressure = 0; }
-    let rebound = 0;
-    if (this._rebound) {
-      rebound = this._rebound.pressure * (1 - clamp((now - this._rebound.start) / 140)) ** 2;
-      if (!rebound) this._rebound = null;
-    }
-    g.clearRect(0, 0, this._width, this._height);
-    if (this._base) g.drawImage(this._base, 0, 0, this._width, this._height);
-    g.save();
-    g.translate(m.x, m.y);
-    g.scale(m.scale, m.scale);
-    if (!this._base) Art.drawBase(g, this._face);
-    let smile = this.data.complete ? 1 : 0;
-    this._effects.forEach((born, index) => {
-      const t = clamp((now - born) / RELEASE_MS);
-      if (t >= 1) this._effects.delete(index);
-      else smile = Math.max(smile, Math.sin(t * Math.PI));
-    });
-    Art.expression(g, Math.max(pressure, rebound), smile);
-    this._spots.forEach((p, index) => {
-      const popped = (this._mask & (1 << index)) !== 0;
-      const age = this._effects.has(index) ? clamp((now - this._effects.get(index)) / 160) : 1;
-      const squeeze = this._press && this._press.index === index ? pressure :
-        (this._rebound && this._rebound.index === index ? rebound : 0);
-      Art.drawSpot(g, p, squeeze, popped ? age : 0, press && press.index === index ? press.angle : 0);
-    });
-    this._effects.forEach((born, index) => Art.discharge(g, this._spots[index], clamp((now - born) / RELEASE_MS)));
-    g.restore();
-    if ((this._press && !this._press.pair) || this._rebound || this._effects.size) {
-      this._frame = this._canvas.requestAnimationFrame(() => { this._frame = null; this._paint(); });
-    }
   },
 
   _stopFrame() {
     if (this._frame != null && this._canvas) this._canvas.cancelAnimationFrame(this._frame);
     this._frame = null;
   },
-  _pop(index, now) {
-    if (!this._visible || this._mask & (1 << index)) return;
-    this._mask |= 1 << index;
-    this._press = this._rebound = null;
-    this._effects.set(index, now);
-    this._syncCount();
-    this._save();
-    if (!this.data.muted) {
-      const p = this._spots[index];
-      if (this._player) this._player.play('porePop', [1.16, 0.99, 0.81][p.kind], 0.92, p.x / 360);
-      try { wx.vibrateShort({ type: 'light' }); } catch (e) {}
+  _requestPaint() {
+    if (this._frame != null || !this._visible || !this._canvas) return;
+    this._frame = this._canvas.requestAnimationFrame(() => { this._frame = null; this._paint(); });
+  },
+  _paint() {
+    if (!this._visible || !this._ctx) return;
+    const g = this._ctx, m = this._layout;
+    g.clearRect(0, 0, this._width, this._height);
+    if (this._base) g.drawImage(this._base, 0, 0, this._width, this._height);
+    g.save();
+    g.translate(m.x, m.y); g.scale(m.scale, m.scale);
+    if (!this._base) Art.drawBase(g, this._photo, this.data.round);
+    const p = this._spots[this._focus], action = this._gesture;
+    if (p && action && action.mode === 'push') Art.deform(g, this._photo, this.data.round, p, action.force, action.angle);
+    this._spots.forEach(spot => Art.drawPore(g, spot));
+    if (p && !this._effect) {
+      if (p.exposed < 1) Art.guide(g, p, action ? action.force : 0, action ? action.angle : 0);
+      else Art.tweezers(g, Board.tip(p), action && action.mode === 'pull');
     }
+    if (this._effect) {
+      const { spot, end, start } = this._effect;
+      const t = Board.clamp((Date.now() - start) / SNAP_MS, 0, 1);
+      const freeX = end.x + Math.sin(t * Math.PI) * 4;
+      const freeY = end.y - Math.sin(t * Math.PI) * 7;
+      g.globalAlpha = 1 - t * t;
+      // 脱出一瞬，芯根朝镊尖缩回，尖端仍夹在镊子里。
+      const recoil = 1 - (1 - t) ** 4;
+      Art.drawCore(g, spot, spot.x + (end.x - spot.x) * recoil * 0.78,
+        spot.y + (end.y - spot.y) * recoil * 0.78, freeX, freeY);
+      Art.tweezers(g, { x: freeX, y: freeY }, true);
+      if (t >= 1) this._effect = null;
+      this._requestPaint();
+    }
+    g.restore();
   },
 
-  _pressure(now) {
-    const p = this._press;
-    if (!p) return 0;
-    return p.pair ? p.force : clamp((now - p.start) / this._spots[p.index].hold);
+  _point(t) {
+    const m = this._layout;
+    return { x: (t.x - m.x) / m.scale, y: (t.y - m.y) / m.scale };
   },
-
-  _pinch(touches) {
-    const [a, b] = touches, m = this._layout;
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const x = ((a.x + b.x) / 2 - m.x) / m.scale;
-    const y = ((a.y + b.y) / 2 - m.y) / m.scale;
-    const index = Board.hitSpot(this._spots, this._mask, x, y, m.scale);
-    const gap = Math.hypot(dx, dy);
-    if (index < 0) return null;
-    const p = this._spots[index], px = m.x + p.x * m.scale, py = m.y + p.y * m.scale;
-    if ((a.x - px) * (b.x - px) + (a.y - py) * (b.y - py) >= 0) return null;
-    return { index, gap, angle: Math.atan2(dy, dx) };
-  },
-
   onPress(e) {
-    const touches = e.touches || [];
     if (!this._visible || !this._layout || this.data.complete) return;
-    if (touches.length !== 1) {
-      this._cancelPress();
-      const pinch = touches.length === 2 && this._pinch(touches);
-      if (pinch && pinch.gap >= 30 && pinch.gap <= 105) {
-        this._ensureAudio();
-        this._rebound = null;
-        this._press = { ...pinch, pair: touches.map(t => t.identifier), force: 0 };
-        this.setData({ tip: '两指慢慢合拢…' });
-      }
-      this._paint();
-      return;
-    }
-    const t = touches[0], m = this._layout;
-    const index = Board.hitSpot(this._spots, this._mask, (t.x - m.x) / m.scale, (t.y - m.y) / m.scale, m.scale);
+    const ts = e.touches || [];
+    this._endGesture();
+    if (!ts.length || ts.length > 2) return;
+    const a = this._point(ts[0]), b = ts.length === 2 ? this._point(ts[1]) : a;
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const index = Board.hit(this._spots, center, this._layout.scale, this._focus);
     if (index < 0) return;
+    const p = this._spots[index];
+    const gap = Math.hypot(a.x - b.x, a.y - b.y);
+    if (ts.length === 2 && (p.exposed === 1 || gap < 20 || gap > 128 ||
+        (a.x - p.x) * (b.x - p.x) + (a.y - p.y) * (b.y - p.y) >= 0)) return;
     this._ensureAudio();
-    this._rebound = null;
-    this._press = { index, id: t.identifier, start: Date.now() };
-    this.setData({ tip: '按住不动，正在蓄力…' });
+    this._focus = index;
+    this._effect = null;
+    const mode = p.exposed === 1 ? 'pull' : 'push';
+    const angle = gap ? Math.atan2(b.y - a.y, b.x - a.x) : Math.atan2(p.y - a.y, p.x - a.x);
+    this._gesture = { mode, ids: ts.map(t => t.identifier), gap, angle, force: 0, dirty: false,
+      centered: !gap && Math.hypot(a.x - p.x, a.y - p.y) < 6,
+      start: { ...a, dx: p.dx, dy: p.dy }, exposed: p.exposed };
+    this._sync();
+    if (mode === 'pull') this._sound('soft', 1.2, 0.5);
     this._paint();
   },
   onMove(e) {
-    if (!this._press) return;
-    const touches = e.touches || [], t = touches[0], m = this._layout;
-    if (this._press.pair) {
-      const pinch = touches.length === 2 && this._pinch(touches);
-      if (!pinch || pinch.index !== this._press.index || !touches.every(touch => this._press.pair.includes(touch.identifier))) {
-        this.onCancel();
-        return;
+    const action = this._gesture;
+    if (!action) return;
+    const ts = e.touches || [];
+    if (ts.length !== action.ids.length) { this.onCancel(); return; }
+    const points = action.ids.map(id => ts.find(t => t.identifier === id));
+    if (points.some(t => !t || !Number.isFinite(t.x) || !Number.isFinite(t.y))) { this.onCancel(); return; }
+    const a = this._point(points[0]), p = this._spots[this._focus];
+    if (action.mode === 'pull') {
+      const oldX = p.dx, oldY = p.dy;
+      if (Board.pull(p, action.start, a)) { this._detach(p); return; }
+      if (p.dx !== oldX || p.dy !== oldY) action.dirty = true;
+    } else {
+      let distance;
+      if (points.length === 2) {
+        const b = this._point(points[1]);
+        if (Math.hypot((a.x + b.x) / 2 - p.x, (a.y + b.y) / 2 - p.y) > 32) { this.onCancel(); return; }
+        distance = (action.gap - Math.hypot(a.x - b.x, a.y - b.y)) * 0.92;
+      } else {
+        const dx = a.x - action.start.x, dy = a.y - action.start.y;
+        if (action.centered && Math.hypot(dx, dy) > 2) {
+          action.angle = Math.atan2(dy, dx); action.centered = false;
+        }
+        const side = Math.abs(dy * Math.cos(action.angle) - dx * Math.sin(action.angle));
+        if (side > 21) { this.onCancel(); return; }
+        distance = dx * Math.cos(action.angle) + dy * Math.sin(action.angle);
       }
-      this._press.force = clamp((this._press.gap - pinch.gap) / Math.min(32, this._press.gap * 0.44));
-      this._press.angle = pinch.angle;
-      if (this._press.force >= 1) this._pop(pinch.index, Date.now());
-      this._paint();
-      return;
+      action.force = Board.clamp(distance / p.resistance, 0, 1);
+      const value = Math.max(p.exposed, Board.clamp(action.exposed + action.force, 0, 1));
+      if (value > p.exposed) { p.exposed = value; action.dirty = true; }
+      if (p.exposed === 1) {
+        this._sound('rimTap', 1.2, 0.36);
+        this._endGesture(); this._sync();
+      }
     }
-    const p = this._spots[this._press.index];
-    if (touches.length !== 1 || t.identifier !== this._press.id ||
-        Math.hypot((t.x - m.x) / m.scale - p.x, (t.y - m.y) / m.scale - p.y) > Math.max(27 / m.scale, p.r * 1.95)) {
-      this.onCancel();
+    this._requestPaint();
+  },
+  _detach(p) {
+    const end = Board.tip(p);
+    p.done = true;
+    this._gesture = null;
+    this._effect = { spot: p, end, start: Date.now() };
+    this._sound('porePop', [1.14, 1, 0.81][p.kind], 0.88);
+    if (!this.data.muted) {
+      try { wx.vibrateShort({ type: 'light' }); } catch (e) {}
     }
+    this._focus = this._spots.findIndex(spot => !spot.done);
+    this._sync(); this._save(); this._paint();
+  },
+  _endGesture() {
+    if (this._gesture && this._gesture.dirty) this._save();
+    this._gesture = null;
   },
   onRelease(e) {
-    if (!this._press) return;
-    if (this._press.pair) {
-      const last = [...(e.touches || []), ...(e.changedTouches || [])];
-      if (last.length === 2) this.onMove({ touches: last });
-      this.onCancel();
-      return;
-    }
-    const t = (e.changedTouches || []).find(touch => touch.identifier === this._press.id);
-    if (t) {
-      // 在两帧间松开也按真实按压时长结算，并检查最后一次触点位置。
-      this.onMove({ touches: [t] });
-      if (this._press && Date.now() - this._press.start >= this._spots[this._press.index].hold) {
-        this._pop(this._press.index, Date.now());
-      }
-    }
+    if (!this._gesture) return;
+    // 处理最后一个抬手采样，不依赖设备是否派发最后一次 move。
+    this.onMove({ touches: [...(e.touches || []), ...(e.changedTouches || [])] });
     this.onCancel();
   },
-  onCancel() { this._cancelPress(); this._paint(); },
-  _cancelPress() {
-    if (!this._press) return;
-    const now = Date.now();
-    this._rebound = { index: this._press.index, start: now, pressure: this._pressure(now) };
-    this._press = null;
-    this.setData({ tip: READY_TIP });
+  onCancel() { this._endGesture(); this._paint(); },
+  _sound(name, rate, gain) {
+    if (this._visible && !this.data.muted && this._player) this._player.play(name, rate, gain);
   },
 
   _ensureAudio() {
@@ -261,7 +260,7 @@ Page({
     try {
       if (!this._audio) {
         this._audio = wx.createWebAudioContext();
-        this._player = createWoodPlayer(this._audio, ['porePop']);
+        this._player = createWoodPlayer(this._audio, ['porePop', 'soft', 'rimTap']);
       }
       if (this._audio.state === 'suspended') this._audio.resume();
     } catch (e) {}
@@ -272,10 +271,10 @@ Page({
     this._save();
   },
   onNext() {
-    this._open(this.data.round + 1, 0);
+    this._open(this.data.round + 1, null);
     this._save();
   },
   onShareAppMessage() {
-    return { title: '噗叽挤痘 · 来捏捏这张软脸蛋', path: '/pages/pimple-pop/index' };
+    return { title: '噗叽挤痘 · 鼻翼清理室', path: '/pages/pimple-pop/index' };
   },
 });

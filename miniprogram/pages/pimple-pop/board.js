@@ -1,41 +1,66 @@
 const { rng } = require('../../utils/wood-art');
 
-const FACES = [
-  { name: '蜜桃脸蛋', light: '#ffe2c5', skin: '#f4b49b', edge: '#c87e68', wrap: '#6b9b88' },
-  { name: '杏仁脸蛋', light: '#ffe3bc', skin: '#eabb91', edge: '#ba8564', wrap: '#8494b5' },
-  { name: '可可脸蛋', light: '#e8bb96', skin: '#ce916e', edge: '#a66d54', wrap: '#b78289' },
-];
-const LOCATIONS = [[-58,-61],[-7,-66],[47,-60],[-92,-12],[92,-14],[-86,34],[82,32],[-44,62],[44,66],[-7,98]];
-const HOLD = [410, 560, 710];
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const ZONES = ['鼻翼侧缘', '鼻尖外侧', '鼻翼上缘'];
+const SITES = [[-42, 14], [12, -40], [51, 5], [-62, -45], [-11, 63], [59, -45], [-6, 7], [-83, 3]];
 
-function makeBoard(round) {
-  const random = rng(3757 + round * 7919);
-  const locations = LOCATIONS.slice();
-  for (let i = locations.length - 1; i > 0; i--) {
+function makeBoard(round, saved) {
+  const random = rng(round * 7919 + 43);
+  const sites = SITES.slice();
+  for (let i = sites.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
-    [locations[i], locations[j]] = [locations[j], locations[i]];
+    [sites[i], sites[j]] = [sites[j], sites[i]];
   }
-  return locations.slice(0, 7 + (round - 1) % 4).map(([x, y], i) => {
-    const kind = (round + i - 1) % HOLD.length;
-    return { x: x + (random() - 0.5) * 6, y: y + (random() - 0.5) * 6,
-      r: 12 + kind * 1.3, kind, hold: HOLD[kind], side: random() < 0.5 ? -1 : 1 };
+  return sites.slice(0, 4 + (round - 1) % 3).map(([x, y], i) => {
+    const kind = (i + round - 1) % 3;
+    const limit = [36, 50, 63][kind];
+    const s = Array.isArray(saved) && saved[i] || {};
+    const exposed = Number.isFinite(s.exposed) ? clamp(s.exposed, 0, 1) : 0;
+    const validPull = exposed === 1 && Number.isFinite(s.dx) && Number.isFinite(s.dy) && Math.hypot(s.dx, s.dy) < limit;
+    return {
+      x: x + random() * 8 - 4, y: y + random() * 8 - 4, kind, limit,
+      resistance: [23, 31, 39][kind], radius: 4 + kind * 0.65,
+      exposed, done: s.done === true, dx: validPull ? s.dx : 0, dy: validPull ? s.dy : 0,
+    };
   });
 }
 
 function layout(width, height) {
-  return { x: width / 2, y: height / 2, scale: Math.min(width / 335, height / 361) };
+  return { x: width / 2, y: height / 2, scale: Math.min((width - 12) / 320, (height - 12) / 320) };
 }
 
-function hitSpot(spots, mask, x, y, scale) {
-  let nearest = -1, distance = Infinity;
+function tip(p) {
+  return { x: p.x + p.exposed * 2 + p.dx, y: p.y - p.exposed * 12 + p.dy };
+}
+
+function hit(spots, point, scale, selected) {
+  let best = -1, score = Infinity;
   spots.forEach((p, i) => {
-    const d = Math.hypot(p.x - x, p.y - y);
-    if (!(mask & (1 << i)) && d < Math.max(22 / scale, p.r * 1.65) && d < distance) {
-      nearest = i;
-      distance = d;
+    if (p.done) return;
+    const anchor = p.exposed === 1 ? tip(p) : p;
+    const d = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+    const radius = Math.max(19 / scale, p.exposed === 1 ? 18 : 35);
+    if (d <= radius && d - (i === selected ? 5 : 0) < score) {
+      score = d - (i === selected ? 5 : 0);
+      best = i;
     }
   });
-  return nearest;
+  return best;
 }
 
-module.exports = { FACES, makeBoard, layout, hitSpot };
+// 自由端总是跟随手指；越接近脱离，单位拖动能带出的长度越短。
+function pull(p, start, point) {
+  const vx = point.x - start.x, vy = point.y - start.y;
+  const ax = start.dx + 2, ay = start.dy - 12;
+  const along = (vx * ax + vy * ay) / Math.hypot(ax, ay);
+  if (along < -2) return false;
+  // 用同一个弹性曲线正反换算，分几次拖也能接上原来的阻力。
+  const stretch = 1 + 0.26 * Math.hypot(start.dx, start.dy) / p.limit;
+  const dx = start.dx * stretch + vx * 0.94, dy = start.dy * stretch + vy * 0.94;
+  const ratio = 2 / (1 + Math.sqrt(1 + 1.04 * Math.hypot(dx, dy) / p.limit));
+  p.dx = dx * ratio;
+  p.dy = dy * ratio;
+  return Math.hypot(p.dx, p.dy) >= p.limit;
+}
+
+module.exports = { ZONES, clamp, layout, makeBoard, tip, hit, pull };
