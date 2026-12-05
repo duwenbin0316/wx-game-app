@@ -331,6 +331,13 @@ const SFX_NAMES = Object.keys(RECIPES);
 
 // 各小游戏按需预热专用音色。
 const LOCAL_RECIPES = {
+  // 短小的湿摩擦声，持续推挤时相邻声粒轻微重叠，停手后自然收尾。
+  poreSqueeze: { dur: 0.078, peak: 0.36, drive: 1, make(out, sr, r) {
+    addNoise(out, sr, 0, { dur: 0.078, f: 610, fTo: 360, q: 1.3,
+      attack: 0.013, curve: 0.85, jitter: 0.18, gain: 0.88 }, r);
+    addNoise(out, sr, 0.009, { dur: 0.055, f: 1280, fTo: 790, q: 1.7,
+      attack: 0.012, curve: 1.3, gain: 0.28 }, r);
+  } },
   porePop: { dur: 0.16, peak: 0.50, drive: 1.12, make(out, sr, r) {
     let phase = 0;
     for (let i = 0; i < out.length; i++) {

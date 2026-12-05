@@ -90,7 +90,7 @@ test('清完整区、换区及旧版静音设置', () => {
   assert.equal(page.data.cleared, 0);
   for (const p of page._spots) {
     const a = { x: p.x, y: p.y, identifier: 0 };
-    touchSequence(page, a, { ...a, x: a.x + 45 });
+    touchSequence(page, a, { ...a, x: a.x + 56 });
     const tip = { ...Board.tip(p), identifier: 0 };
     touchSequence(page, tip, { ...tip, y: tip.y - 90 });
   }
@@ -108,5 +108,57 @@ test('噗声在两种常用采样率下有可听瞬态，尾部回到零', () =>
     assert.ok(data.every(Number.isFinite));
     assert.ok(data.some(v => Math.abs(v) > 0.4));
     assert.equal(Math.abs(data[data.length - 1]), 0);
+  }
+});
+
+test('同样行程在后段露出更少，分段推不会绕过阻力', () => {
+  for (const p of Board.makeBoard(1)) {
+    const early = Board.pushExposure(p, 0, 5);
+    const late = Board.pushExposure(p, 0.7, 5) - 0.7;
+    assert.ok(late > 0 && late < early);
+    assert.ok(Math.abs(Board.pushExposure(p, early, 7) - Board.pushExposure(p, 0, 12)) < 1e-12);
+    assert.equal(Board.pushExposure(p, 0.7, -3), 0.7);
+  }
+});
+
+test('单指和双指仅在实际推进时发声，静音和挂起可中断', () => {
+  for (const pinch of [false, true]) {
+    const { page, point, advance } = game();
+    const a = point(0);
+    const tips = d => pinch
+      ? [-1, 1].map((s, i) => ({ ...a, x: a.x + s * (35 - d / 2), identifier: i }))
+      : [{ ...a, x: a.x - 18 + d }];
+    const sounds = [];
+    let stops = 0;
+    page._player = { play: (...args) => sounds.push(args), stopAll: () => { stops++; } };
+    page.onPress({ touches: tips(0) });
+    assert.equal(sounds.length, 0);
+    const move = d => page.onMove({ touches: tips(d) });
+    move(3);
+    move(4);
+    advance(90);
+    move(4);
+    move(1);
+    assert.equal(sounds.length, 1);
+    move(12);
+    assert.deepEqual(sounds.map(([name]) => name), ['poreSqueeze', 'poreSqueeze']);
+    assert.ok(sounds[1][2] > sounds[0][2]);
+    page.onMute();
+    advance(80);
+    move(18);
+    page.onHide();
+    move(22);
+    assert.equal(stops, 2);
+    assert.equal(sounds.length, 2);
+  }
+});
+
+test('挤压声粒柔起柔收，停手后短暂淡出', () => {
+  for (const sr of [44100, 48000]) {
+    const data = renderSfx('poreSqueeze', sr);
+    assert.ok(data.length < sr / 10 && data.every(Number.isFinite));
+    assert.equal(data[0], 0);
+    assert.equal(Math.abs(data[data.length - 1]), 0);
+    assert.ok(data.some(v => Math.abs(v) > 0.25));
   }
 });

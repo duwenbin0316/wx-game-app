@@ -30,7 +30,7 @@ Page({
   onHide() {
     this._visible = false;
     this._endGesture();
-    this._effect = null;
+    this._skin = this._effect = null;
     this._stopFrame();
     if (this._player) this._player.stopAll();
   },
@@ -47,7 +47,7 @@ Page({
     this._spots = Board.makeBoard(round, saved);
     const partial = this._spots.findIndex(p => !p.done && p.exposed > 0);
     this._focus = partial >= 0 ? partial : this._spots.findIndex(p => !p.done);
-    this._gesture = this._effect = null;
+    this._gesture = this._effect = this._skin = null;
     this.setData({ round, name: Board.ZONES[(round - 1) % Board.ZONES.length],
       total: this._spots.length });
     this._sync();
@@ -80,6 +80,7 @@ Page({
       }
       this._endGesture();
       this._stopFrame();
+      this._skin = null;
       this._canvas = info.node;
       this._ctx = info.node.getContext('2d');
       this._width = info.width;
@@ -139,10 +140,21 @@ Page({
     g.translate(m.x, m.y); g.scale(m.scale, m.scale);
     if (!this._base) Art.drawBase(g, this._photo, this.data.round);
     const p = this._spots[this._focus], action = this._gesture;
-    if (p && action && action.mode === 'push') Art.deform(g, this._photo, this.data.round, p, action.force, action.angle);
+    const skin = this._skin && this._skin.spot === p ? this._skin : null;
+    if (skin) {
+      const target = action && action.mode === 'push' ? action.force : 0;
+      const now = Date.now();
+      const elapsed = Math.max(0, now - skin.time);
+      skin.time = now;
+      const response = target > skin.force ? 45 : 75;
+      skin.force += (target - skin.force) * (1 - Math.exp(-elapsed / response));
+      if (Math.abs(target - skin.force) > 0.005) this._requestPaint();
+      else skin.force = target;
+      Art.deform(g, this._photo, this.data.round, p, skin.force, skin.angle);
+    }
     this._spots.forEach(spot => Art.drawPore(g, spot));
     if (p && !this._effect) {
-      if (p.exposed < 1) Art.guide(g, p, action ? action.force : 0, action ? action.angle : 0);
+      if (p.exposed < 1) Art.guide(g, p, skin ? skin.force : 0, skin ? skin.angle : 0);
       else Art.tweezers(g, Board.tip(p), action && action.mode === 'pull');
     }
     if (this._effect) {
@@ -184,7 +196,14 @@ Page({
     this._effect = null;
     const mode = p.exposed === 1 ? 'pull' : 'push';
     const angle = gap ? Math.atan2(b.y - a.y, b.x - a.x) : Math.atan2(p.y - a.y, p.x - a.x);
+    if (mode === 'push') {
+      const force = this._skin && this._skin.spot === p ? this._skin.force : 0;
+      this._skin = { spot: p, force, angle, time: Date.now() };
+    } else {
+      this._skin = null;
+    }
     this._gesture = { mode, ids: ts.map(t => t.identifier), gap, angle, force: 0, dirty: false,
+      soundTime: null, soundDistance: 0,
       centered: !gap && Math.hypot(a.x - p.x, a.y - p.y) < 6,
       start: { ...a, dx: p.dx, dy: p.dy }, exposed: p.exposed };
     this._sync();
@@ -218,15 +237,32 @@ Page({
         if (side > 21) { this.onCancel(); return; }
         distance = dx * Math.cos(action.angle) + dy * Math.sin(action.angle);
       }
+      if (this._skin.force === action.force) this._skin.time = Date.now();
       action.force = Board.clamp(distance / p.resistance, 0, 1);
-      const value = Math.max(p.exposed, Board.clamp(action.exposed + action.force, 0, 1));
-      if (value > p.exposed) { p.exposed = value; action.dirty = true; }
+      this._skin.angle = action.angle;
+      const value = Board.pushExposure(p, action.exposed, distance);
+      if (value > p.exposed) {
+        p.exposed = value;
+        action.dirty = true;
+        if (value < 1) this._squeezeSound(action, distance, value);
+      }
       if (p.exposed === 1) {
         this._sound('rimTap', 1.2, 0.36);
         this._endGesture(); this._sync();
       }
     }
     this._requestPaint();
+  },
+  _squeezeSound(action, distance, pressure) {
+    const now = Date.now();
+    const elapsed = action.soundTime === null ? 50 : now - action.soundTime;
+    const travel = distance - action.soundDistance;
+    if (elapsed < 42 || travel < 0.45) return;
+    const speed = Board.clamp(travel / Math.max(elapsed, 1) / 0.30, 0, 1);
+    this._sound('poreSqueeze', 0.87 + speed * 0.22 - pressure * 0.12,
+      0.30 + pressure * 0.26 + speed * 0.22);
+    action.soundTime = now;
+    action.soundDistance = distance;
   },
   _detach(p) {
     const end = Board.tip(p);
@@ -242,6 +278,7 @@ Page({
   },
   _endGesture() {
     if (this._gesture && this._gesture.dirty) this._save();
+    if (this._gesture && this._gesture.mode === 'push' && this._skin) this._skin.time = Date.now();
     this._gesture = null;
   },
   onRelease(e) {
@@ -260,7 +297,7 @@ Page({
     try {
       if (!this._audio) {
         this._audio = wx.createWebAudioContext();
-        this._player = createWoodPlayer(this._audio, ['porePop', 'soft', 'rimTap']);
+        this._player = createWoodPlayer(this._audio, ['poreSqueeze', 'porePop', 'soft', 'rimTap']);
       }
       if (this._audio.state === 'suspended') this._audio.resume();
     } catch (e) {}

@@ -48,6 +48,15 @@ function hit(spots, point, scale, selected) {
   return best;
 }
 
+// 所需行程随露出量递增。从已有进度换算回行程，分几次推也接得上。
+function pushExposure(p, start, distance) {
+  if (distance <= 0) return start;
+  const stiffness = 0.19 + 0.07 * p.kind;
+  const travel = start * (1 + stiffness * start) + distance / p.resistance;
+  if (travel >= 1 + stiffness) return 1;
+  return 2 * travel / (1 + Math.sqrt(1 + 4 * stiffness * travel));
+}
+
 // 自由端总是跟随手指；越接近脱离，单位拖动能带出的长度越短。
 function pull(p, start, point) {
   const vx = point.x - start.x, vy = point.y - start.y;
@@ -63,4 +72,4 @@ function pull(p, start, point) {
   return Math.hypot(p.dx, p.dy) >= p.limit;
 }
 
-module.exports = { ZONES, clamp, layout, makeBoard, tip, hit, pull };
+module.exports = { ZONES, clamp, layout, makeBoard, tip, hit, pushExposure, pull };
