@@ -44,6 +44,7 @@ Page({
   },
 
   _open(round, saved) {
+    if (this._player) this._player.endMotion();
     this._spots = Board.makeBoard(round, saved);
     const partial = this._spots.findIndex(p => !p.done && p.exposed > 0);
     this._focus = partial >= 0 ? partial : this._spots.findIndex(p => !p.done);
@@ -213,11 +214,11 @@ Page({
       this._skin = null;
     }
     this._gesture = { mode, ids: ts.map(t => t.identifier), gap, angle, force: 0, dirty: false,
-      soundTime: null, soundDistance: 0,
+      soundTime: null, soundDistance: Math.hypot(p.dx, p.dy),
       centered: !gap && Math.hypot(a.x - p.x, a.y - p.y) < 6,
       start: { ...a, dx: p.dx, dy: p.dy }, exposed: p.exposed };
     this._sync();
-    if (mode === 'pull') this._sound('soft', 1.2, 0.5);
+    if (mode === 'pull') this._sound('poreGrip', 1, 0.62);
     this._paint();
   },
   onMove(e) {
@@ -231,7 +232,11 @@ Page({
     if (action.mode === 'pull') {
       const oldX = p.dx, oldY = p.dy;
       if (Board.pull(p, action.start, a)) { this._detach(p); return; }
-      if (p.dx !== oldX || p.dy !== oldY) action.dirty = true;
+      if (p.dx !== oldX || p.dy !== oldY) {
+        action.dirty = true;
+        const length = Math.hypot(p.dx, p.dy);
+        if (length > Math.hypot(oldX, oldY)) this._motionSound(action, length, length / p.limit);
+      }
     } else {
       let distance;
       if (points.length === 2) {
@@ -254,23 +259,26 @@ Page({
       if (value > p.exposed) {
         p.exposed = value;
         action.dirty = true;
-        if (value < 1) this._squeezeSound(action, distance, value);
+        if (value < 1) this._motionSound(action, distance, value);
       }
       if (p.exposed === 1) {
-        this._sound('rimTap', 1.2, 0.36);
+        this._sound('poreRise', 1.06 - 0.06 * p.kind, 0.69);
         this._endGesture(); this._sync();
       }
     }
     this._requestPaint();
   },
-  _squeezeSound(action, distance, pressure) {
+  _motionSound(action, distance, pressure) {
+    if (!this._visible || this.data.muted || !this._player) return;
     const now = Date.now();
-    const elapsed = action.soundTime === null ? 50 : now - action.soundTime;
+    const elapsed = action.soundTime === null ? 32 : now - action.soundTime;
     const travel = distance - action.soundDistance;
-    if (elapsed < 42 || travel < 0.45) return;
-    const speed = Board.clamp(travel / Math.max(elapsed, 1) / 0.30, 0, 1);
-    this._sound('poreSqueeze', 0.87 + speed * 0.22 - pressure * 0.12,
-      0.30 + pressure * 0.26 + speed * 0.22);
+    if (elapsed < 16 || travel < 0.12) return;
+    const speed = Board.clamp(travel / elapsed / 0.22, 0, 1);
+    const pulling = action.mode === 'pull';
+    const rate = pulling ? 0.86 + 0.34 * pressure : 1.05 - 0.19 * pressure;
+    const gain = (0.24 + pressure * 0.15 + speed * 0.18) * (pulling ? 0.68 : 1);
+    this._player.playMotion('poreSqueeze', rate + speed * 0.13, gain);
     action.soundTime = now;
     action.soundDistance = distance;
   },
@@ -280,7 +288,8 @@ Page({
     this._gesture = null;
     this._effect = { spot: p, end, start: Date.now() };
     if (this._loupe) this._loupe.close = this._effect.start + SNAP_MS;
-    this._sound('porePop', [1.14, 1, 0.81][p.kind], 0.88);
+    if (this._player) this._player.endMotion();
+    this._sound('porePop', [1.08, 1, 0.91][p.kind], 0.77);
     if (!this.data.muted) {
       try { wx.vibrateShort({ type: 'light' }); } catch (e) {}
     }
@@ -288,6 +297,7 @@ Page({
     this._sync(); this._save(); this._paint();
   },
   _endGesture() {
+    if (this._gesture && this._player) this._player.endMotion();
     if (this._gesture && this._loupe) {
       this._loupe.close = Date.now() + 95;
       this._requestPaint();
@@ -312,7 +322,7 @@ Page({
     try {
       if (!this._audio) {
         this._audio = wx.createWebAudioContext();
-        this._player = createWoodPlayer(this._audio, ['poreSqueeze', 'porePop', 'soft', 'rimTap']);
+        this._player = createWoodPlayer(this._audio, ['poreSqueeze', 'porePop', 'poreGrip', 'poreRise']);
       }
       if (this._audio.state === 'suspended') this._audio.resume();
     } catch (e) {}

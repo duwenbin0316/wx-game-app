@@ -329,26 +329,58 @@ const RECIPES = {
 
 const SFX_NAMES = Object.keys(RECIPES);
 
+// 气泡受压时共振频率略微上扬，短促的起音和快速衰减避免长鸣。
+function bubble(out, sr, time, hz, gain, decay) {
+  const start = Math.round(time * sr);
+  const count = Math.min(out.length - start, Math.ceil(decay * 6 * sr));
+  let phase = 0;
+  for (let i = 0; i < count; i++) {
+    const t = i / sr;
+    phase += 2 * Math.PI * hz * (1 - 0.32 * Math.exp(-t / 0.009)) / sr;
+    const env = (1 - Math.exp(-t / 0.0016)) * Math.exp(-t / decay);
+    out[start + i] += gain * env * (Math.sin(phase) + 0.11 * Math.sin(2 * phase));
+  }
+}
+
 // 各小游戏按需预热专用音色。
 const LOCAL_RECIPES = {
-  // 短小的湿摩擦声，持续推挤时相邻声粒轻微重叠，停手后自然收尾。
-  poreSqueeze: { dur: 0.078, peak: 0.36, drive: 1, make(out, sr, r) {
-    addNoise(out, sr, 0, { dur: 0.078, f: 610, fTo: 360, q: 1.3,
-      attack: 0.013, curve: 0.85, jitter: 0.18, gain: 0.88 }, r);
-    addNoise(out, sr, 0.009, { dur: 0.055, f: 1280, fTo: 790, q: 1.7,
-      attack: 0.012, curve: 1.3, gain: 0.28 }, r);
-  } },
-  porePop: { dur: 0.16, peak: 0.50, drive: 1.12, make(out, sr, r) {
-    let phase = 0;
-    for (let i = 0; i < out.length; i++) {
-      const t = i / sr;
-      const hz = 185 + 720 * Math.exp(-t * 93);
-      phase += 2 * Math.PI * hz / sr;
-      const env = Math.min(1, t / 0.002) * Math.exp(-t * 49);
-      out[i] = (Math.sin(phase) + 0.16 * Math.sin(phase * 2)) * env;
+  poreSqueeze: { dur: 1.2, peak: 0.35, drive: 1, loop: true, make(out, sr, r) {
+    // 低频气流叠上间距不规则的小气泡，慢推时也没有固定节拍。
+    const overlap = Math.round(0.23 * sr);
+    const bed = new Float32Array(out.length + overlap);
+    for (let t = 0; t < out.length / sr; t += 0.075 + r() * 0.034) {
+      addNoise(bed, sr, t, { dur: 0.29, attack: 0.085, curve: 1.35,
+        f: 270 + 190 * r(), fTo: 210 + 160 * r(), q: 1.75, gain: 0.8 }, r);
     }
-    addNoise(out, sr, 0.003, { dur: 0.021, f: 1500, fTo: 520, attack: 0.003, q: 1.1, gain: 0.26 }, r);
-    thump(out, sr, 0.013, { f: 172, tau: 0.022, gain: 0.22 });
+    for (let t = 0.04; t < bed.length / sr; t += 0.045 + r() * 0.14) {
+      bubble(bed, sr, t, 380 + 370 * r(), 0.065 + 0.085 * r(), 0.006 + r() * 0.006);
+    }
+    const smooth = 1 - Math.exp(-2 * Math.PI * 900 / sr);
+    for (let i = 1; i < bed.length; i++) bed[i] = bed[i - 1] + smooth * (bed[i] - bed[i - 1]);
+    // 尾部和下一圈的起音相叠，循环接缝处保持连续。
+    out.set(bed.subarray(0, out.length));
+    for (let i = 0; i < overlap; i++) {
+      const tail = 1 - i / overlap;
+      out[i] += bed[out.length + i] * tail;
+    }
+  } },
+  poreRise: { dur: 0.09, peak: 0.25, drive: 1, make(out, sr, r) {
+    bubble(out, sr, 0, 510, 0.7, 0.012);
+    bubble(out, sr, 0.017, 755, 0.18, 0.007);
+    addNoise(out, sr, 0, { dur: 0.035, attack: 0.004, f: 720, fTo: 380, q: 1.4, gain: 0.42 }, r);
+  } },
+  poreGrip: { dur: 0.055, peak: 0.15, drive: 1, make(out, sr, r) {
+    addNoise(out, sr, 0, { dur: 0.026, attack: 0.002, f: 1050, fTo: 520, q: 1.5, gain: 0.68 }, r);
+    addModes(out, sr, 0.002, [
+      { f: 640, a: 0.5, tau: 0.005 }, { f: 1480, a: 0.14, tau: 0.003 },
+    ], 0.38);
+  } },
+  porePop: { dur: 0.115, peak: 0.46, drive: 1.05, make(out, sr, r) {
+    // 先是薄膜松开的轻响，然后是低沉的主体和一颗小尾泡。
+    addNoise(out, sr, 0, { dur: 0.031, f: 1040, fTo: 380, attack: 0.003, q: 1.6, gain: 0.65 }, r);
+    bubble(out, sr, 0.002, 355, 0.82, 0.015);
+    thump(out, sr, 0.005, { f: 185, tau: 0.014, gain: 0.39 });
+    bubble(out, sr, 0.031, 620, 0.16, 0.008);
   } },
   unthread: { dur: 0.14, peak: 0.32, drive: 1, make(out, sr, r) {
     addNoise(out, sr, 0, { dur: 0.105, f: 730, fTo: 1450, q: 1.2, gain: 0.56, attack: 0.014, jitter: 0.5 }, r);
@@ -394,7 +426,7 @@ function renderSfx(name, sr, seed) {
     out[i] = v;
     peak = Math.max(peak, Math.abs(v));
   }
-  const fade = Math.round(sr * 0.015);
+  const fade = rc.loop ? 0 : Math.round(sr * 0.015);
   for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade;
   const k = peak > 0 ? rc.peak / peak : 1;
   for (let i = 0; i < out.length; i++) out[i] *= k;
@@ -440,8 +472,58 @@ function createWoodPlayer(wac, names, busGain) {
     }
     return bus;
   };
+  // 每个手势只使用一个声源。停住时即使没有 touchend，也会自动收声。
+  let motion = null;
+  function glide(param, value, duration) {
+    const now = wac.currentTime;
+    if (param.cancelScheduledValues && param.linearRampToValueAtTime && param.setValueAtTime) {
+      const current = param.value;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(current, now);
+      param.linearRampToValueAtTime(value, now + duration);
+    } else {
+      param.value = value;
+    }
+  }
+  function endMotion() {
+    if (!motion) return;
+    const { source, gain, timer } = motion;
+    motion = null;
+    clearTimeout(timer);
+    try {
+      glide(gain, 0, 0.032);
+      source.stop(wac.currentTime + 0.035);
+    } catch (e) {
+      source.disconnect();
+    }
+  }
   return {
+    endMotion,
+    playMotion(name, rate, volume) {
+      try {
+        if (motion && motion.name !== name) endMotion();
+        if (!motion) {
+          const source = wac.createBufferSource();
+          source.buffer = build(name);
+          source.loop = true;
+          source.playbackRate.value = rate;
+          const level = wac.createGain();
+          level.gain.value = 0;
+          source.connect(level);
+          level.connect(getBus());
+          source.start(0, Math.random() * source.buffer.duration);
+          motion = { name, source, gain: level.gain };
+        }
+        glide(motion.source.playbackRate, rate, 0.045);
+        glide(motion.gain, volume, 0.024);
+        clearTimeout(motion.timer);
+        motion.timer = setTimeout(endMotion, 76);
+      } catch (e) {
+        endMotion();
+      }
+    },
     stopAll() {
+      endMotion();
       if (!bus) return;
       bus.gain.value = 0;
       if (bus.disconnect) bus.disconnect();

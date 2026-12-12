@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const Board = require('../miniprogram/pages/pimple-pop/board');
-const { renderSfx } = require('../miniprogram/utils/wood-sfx');
+const { renderSfx, createWoodPlayer } = require('../miniprogram/utils/wood-sfx');
 
 function game(storage = {}) {
   let page;
@@ -130,7 +130,7 @@ test('单指和双指仅在实际推进时发声，静音和挂起可中断', ()
       : [{ ...a, x: a.x - 18 + d }];
     const sounds = [];
     let stops = 0;
-    page._player = { play: (...args) => sounds.push(args), stopAll: () => { stops++; } };
+    page._player = { playMotion: (...args) => sounds.push(args), endMotion() {}, stopAll: () => { stops++; } };
     page.onPress({ touches: tips(0) });
     assert.equal(sounds.length, 0);
     const move = d => page.onMove({ touches: tips(d) });
@@ -153,14 +153,52 @@ test('单指和双指仅在实际推进时发声，静音和挂起可中断', ()
   }
 });
 
-test('挤压声粒柔起柔收，停手后短暂淡出', () => {
+test('挤压、露头、夹取和拔出音色的采样完整，提示音比拔出声轻', () => {
   for (const sr of [44100, 48000]) {
-    const data = renderSfx('poreSqueeze', sr);
-    assert.ok(data.length < sr / 10 && data.every(Number.isFinite));
-    assert.equal(data[0], 0);
-    assert.equal(Math.abs(data[data.length - 1]), 0);
-    assert.ok(data.some(v => Math.abs(v) > 0.25));
+    const peaks = ['poreSqueeze', 'poreGrip', 'poreRise', 'porePop'].map(name => {
+      const data = renderSfx(name, sr);
+      assert.ok(data.every(Number.isFinite));
+      if (name === 'poreSqueeze') {
+        assert.ok(Math.abs(data[0] - data[data.length - 1]) < 0.04);
+      } else {
+        assert.equal(Math.abs(data[0]), 0);
+        assert.equal(Math.abs(data[data.length - 1]), 0);
+      }
+      return data.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
+    });
+    const [squeeze, grip, rise, pop] = peaks;
+    assert.ok(squeeze > 0 && squeeze < pop && grip > 0 && grip < rise && rise < pop);
   }
+});
+
+test('连续移动复用声源，停手自动淡出，静音时停止后续播放', async () => {
+  const sources = [];
+  const param = () => ({ value: 0, cancelScheduledValues() {}, setValueAtTime() {},
+    linearRampToValueAtTime(v) { this.value = v; } });
+  const ctx = {
+    currentTime: 1, sampleRate: 44100,
+    createBuffer: (_, length, sr) => ({ duration: length / sr, getChannelData: () => new Float32Array(length) }),
+    createGain: () => ({ gain: param(), connect() {}, disconnect() {} }),
+    createBufferSource() {
+      const src = { playbackRate: param(), connect(node) { this.level = node.gain; },
+        start() { sources.push(this); }, stop(at) { this.stopAt = at; } };
+      return src;
+    },
+  };
+  const player = createWoodPlayer(ctx, ['poreSqueeze']);
+  player.playMotion('poreSqueeze', 1, 0.31);
+  player.playMotion('poreSqueeze', 0.95, 0.40);
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].level.value, 0.40);
+  assert.equal(sources[0].playbackRate.value, 0.95);
+  await new Promise(resolve => setTimeout(resolve, 115));
+  assert.equal(sources[0].level.value, 0);
+  assert.ok(sources[0].stopAt > ctx.currentTime);
+  player.playMotion('poreSqueeze', 1, 0.31);
+  player.stopAll();
+  assert.equal(sources.length, 2);
+  assert.equal(sources[1].level.value, 0);
+  assert.ok(sources[1].stopAt);
 });
 
 test('微距镜避开双指和毛孔，续推沿用原位置，切后台和换区收起', () => {
@@ -198,4 +236,27 @@ test('快速甩动时回弹起点停在脱离长度，避免镊尖飞出镜外',
     assert.ok(Board.pull(p, start, { x: 120, y: -420 }));
     assert.ok(Math.abs(Math.hypot(p.dx, p.dy) - p.limit) < 1e-9);
   }
+});
+
+test('露头、夹住、续拔和脱离依次反馈，脱离时先结束拉伸声', () => {
+  const { page, point, advance } = game();
+  const log = [];
+  page._player = {
+    play: name => log.push(name),
+    playMotion: (name, rate) => log.push(rate),
+    endMotion: () => log.push('end'),
+  };
+  const a = point(0);
+  touchSequence(page, a, { ...a, x: a.x + 30 });
+  assert.deepEqual(log, ['poreRise', 'end']);
+  const tip = { ...Board.tip(page._spots[0]), identifier: 3 };
+  page.onPress({ touches: [tip] });
+  const move = dy => page.onMove({ touches: [{ ...tip, y: tip.y - dy }] });
+  move(9);
+  advance(32);
+  move(24);
+  assert.equal(log[2], 'poreGrip');
+  assert.ok(log[4] > log[3]);
+  move(80);
+  assert.deepEqual(log.slice(5), ['end', 'porePop']);
 });
