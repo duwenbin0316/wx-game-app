@@ -29,6 +29,25 @@ function layout(width, height) {
   return { x: width / 2, y: height / 2, scale: Math.min((width - 12) / 320, (height - 12) / 320) };
 }
 
+// 按下时选定离两根手指和毛孔都远的角落，拖动途中固定镜框。
+function placeLoupe(width, height, spot, a, b, start) {
+  const radius = Math.min(80, Math.min(width, height) * 0.19);
+  const inset = radius + 9;
+  const m = layout(width, height);
+  let best, clearance = -Infinity;
+  for (const x of [inset, width - inset]) {
+    for (const y of [inset, height - inset]) {
+      const distance = p => Math.hypot(x - m.x - p.x * m.scale, y - m.y - p.y * m.scale);
+      const space = Math.min(distance(a), distance(b), distance(spot));
+      if (space > clearance) {
+        best = { x, y, radius, spot, start, close: Infinity };
+        clearance = space;
+      }
+    }
+  }
+  return best;
+}
+
 function tip(p) {
   return { x: p.x + p.exposed * 2 + p.dx, y: p.y - p.exposed * 12 + p.dy };
 }
@@ -66,10 +85,13 @@ function pull(p, start, point) {
   // 用同一个弹性曲线正反换算，分几次拖也能接上原来的阻力。
   const stretch = 1 + 0.26 * Math.hypot(start.dx, start.dy) / p.limit;
   const dx = start.dx * stretch + vx * 0.94, dy = start.dy * stretch + vy * 0.94;
-  const ratio = 2 / (1 + Math.sqrt(1 + 1.04 * Math.hypot(dx, dy) / p.limit));
+  // 快速划动可能一帧越过脱离点，回弹从实际脱离长度开始。
+  const length = Math.hypot(dx, dy);
+  const detached = length >= 1.26 * p.limit;
+  const ratio = detached ? p.limit / length : 2 / (1 + Math.sqrt(1 + 1.04 * length / p.limit));
   p.dx = dx * ratio;
   p.dy = dy * ratio;
-  return Math.hypot(p.dx, p.dy) >= p.limit;
+  return detached;
 }
 
-module.exports = { ZONES, clamp, layout, makeBoard, tip, hit, pushExposure, pull };
+module.exports = { ZONES, clamp, layout, placeLoupe, makeBoard, tip, hit, pushExposure, pull };

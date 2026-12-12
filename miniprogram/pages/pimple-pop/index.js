@@ -30,7 +30,7 @@ Page({
   onHide() {
     this._visible = false;
     this._endGesture();
-    this._skin = this._effect = null;
+    this._loupe = this._skin = this._effect = null;
     this._stopFrame();
     if (this._player) this._player.stopAll();
   },
@@ -47,7 +47,7 @@ Page({
     this._spots = Board.makeBoard(round, saved);
     const partial = this._spots.findIndex(p => !p.done && p.exposed > 0);
     this._focus = partial >= 0 ? partial : this._spots.findIndex(p => !p.done);
-    this._gesture = this._effect = this._skin = null;
+    this._gesture = this._effect = this._skin = this._loupe = null;
     this.setData({ round, name: Board.ZONES[(round - 1) % Board.ZONES.length],
       total: this._spots.length });
     this._sync();
@@ -80,7 +80,7 @@ Page({
       }
       this._endGesture();
       this._stopFrame();
-      this._skin = null;
+      this._skin = this._loupe = null;
       this._canvas = info.node;
       this._ctx = info.node.getContext('2d');
       this._width = info.width;
@@ -134,6 +134,7 @@ Page({
   _paint() {
     if (!this._visible || !this._ctx) return;
     const g = this._ctx, m = this._layout;
+    const now = Date.now();
     g.clearRect(0, 0, this._width, this._height);
     if (this._base) g.drawImage(this._base, 0, 0, this._width, this._height);
     g.save();
@@ -143,35 +144,40 @@ Page({
     const skin = this._skin && this._skin.spot === p ? this._skin : null;
     if (skin) {
       const target = action && action.mode === 'push' ? action.force : 0;
-      const now = Date.now();
       const elapsed = Math.max(0, now - skin.time);
       skin.time = now;
       const response = target > skin.force ? 45 : 75;
       skin.force += (target - skin.force) * (1 - Math.exp(-elapsed / response));
       if (Math.abs(target - skin.force) > 0.005) this._requestPaint();
       else skin.force = target;
-      Art.deform(g, this._photo, this.data.round, p, skin.force, skin.angle);
     }
-    this._spots.forEach(spot => Art.drawPore(g, spot));
-    if (p && !this._effect) {
-      if (p.exposed < 1) Art.guide(g, p, skin ? skin.force : 0, skin ? skin.angle : 0);
-      else Art.tweezers(g, Board.tip(p), action && action.mode === 'pull');
-    }
-    if (this._effect) {
-      const { spot, end, start } = this._effect;
-      const t = Board.clamp((Date.now() - start) / SNAP_MS, 0, 1);
-      const freeX = end.x + Math.sin(t * Math.PI) * 4;
-      const freeY = end.y - Math.sin(t * Math.PI) * 7;
-      g.globalAlpha = 1 - t * t;
-      // 脱出一瞬，芯根朝镊尖缩回，尖端仍夹在镊子里。
-      const recoil = 1 - (1 - t) ** 4;
-      Art.drawCore(g, spot, spot.x + (end.x - spot.x) * recoil * 0.78,
-        spot.y + (end.y - spot.y) * recoil * 0.78, freeX, freeY);
-      Art.tweezers(g, { x: freeX, y: freeY }, true);
-      if (t >= 1) this._effect = null;
+    const effect = this._effect;
+    const snap = effect ? Board.clamp((now - effect.start) / SNAP_MS, 0, 1) : 0;
+    // 主镜和微距镜重绘同一帧，形变和脱出动画只推进一次。
+    const drawScene = () => {
+      if (skin) Art.deform(g, this._photo, this.data.round, p, skin.force, skin.angle);
+      this._spots.forEach(spot => Art.drawPore(g, spot));
+      if (effect) Art.drawSnap(g, effect, snap);
+      else if (p && p.exposed < 1) Art.guide(g, p, skin ? skin.force : 0, skin ? skin.angle : 0);
+      else if (p) Art.tweezers(g, Board.tip(p), action && action.mode === 'pull');
+    };
+    drawScene();
+    g.restore();
+    if (effect) {
+      if (snap >= 1) this._effect = null;
       this._requestPaint();
     }
-    g.restore();
+    const loupe = this._loupe;
+    if (loupe) {
+      const enter = Board.clamp((now - loupe.start) / 125, 0, 1);
+      const leave = Board.clamp((now - loupe.close) / 155, 0, 1);
+      if (leave >= 1) this._loupe = null;
+      else {
+        const visibility = (1 - (1 - enter) ** 3) * (1 - leave * leave);
+        Art.drawLoupe(g, loupe, visibility, this._photo, this.data.round, drawScene);
+        if (enter < 1 || loupe.close !== Infinity) this._requestPaint();
+      }
+    }
   },
 
   _point(t) {
@@ -195,6 +201,10 @@ Page({
     this._focus = index;
     this._effect = null;
     const mode = p.exposed === 1 ? 'pull' : 'push';
+    if (this._canvas) {
+      if (this._loupe && this._loupe.spot === p) this._loupe.close = Infinity;
+      else this._loupe = Board.placeLoupe(this._width, this._height, p, a, b, Date.now());
+    }
     const angle = gap ? Math.atan2(b.y - a.y, b.x - a.x) : Math.atan2(p.y - a.y, p.x - a.x);
     if (mode === 'push') {
       const force = this._skin && this._skin.spot === p ? this._skin.force : 0;
@@ -269,6 +279,7 @@ Page({
     p.done = true;
     this._gesture = null;
     this._effect = { spot: p, end, start: Date.now() };
+    if (this._loupe) this._loupe.close = this._effect.start + SNAP_MS;
     this._sound('porePop', [1.14, 1, 0.81][p.kind], 0.88);
     if (!this.data.muted) {
       try { wx.vibrateShort({ type: 'light' }); } catch (e) {}
@@ -277,6 +288,10 @@ Page({
     this._sync(); this._save(); this._paint();
   },
   _endGesture() {
+    if (this._gesture && this._loupe) {
+      this._loupe.close = Date.now() + 95;
+      this._requestPaint();
+    }
     if (this._gesture && this._gesture.dirty) this._save();
     if (this._gesture && this._gesture.mode === 'push' && this._skin) this._skin.time = Date.now();
     this._gesture = null;

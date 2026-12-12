@@ -77,8 +77,13 @@ function drawCore(g, p, x, y, endX, endY) {
   line(g, x + 1, y + 1, cx + 2, cy + 2, endX + 1, endY + 2, 'rgba(77,46,30,.26)', w + 1.7);
   line(g, x, y, cx, cy, endX, endY, '#cda875', w + 0.8);
   line(g, x - 0.45, y, cx - 0.5, cy, endX, endY, '#f6deb1', w - 0.8);
-  oval(g, endX, endY, w * 0.62, w * 0.49, '#594339');
-  oval(g, endX - 0.5, endY - 0.6, w * 0.30, w * 0.17, '#95816b');
+  line(g, x - w * 0.22, y, cx - w * 0.24, cy, endX - 0.65, endY, 'rgba(255,250,218,.76)', w * 0.18);
+  const cap = g.createRadialGradient(endX - 0.65, endY - 0.7, 0, endX, endY, w * 0.64);
+  cap.addColorStop(0, '#ab8666');
+  cap.addColorStop(0.62, '#654736');
+  cap.addColorStop(1, '#402f24');
+  oval(g, endX, endY, w * 0.62, w * 0.49, cap);
+  oval(g, endX - 0.5, endY - 0.6, w * 0.19, w * 0.10, '#e4c59d');
 }
 
 function drawPore(g, p) {
@@ -136,4 +141,82 @@ function tweezers(g, end, gripping) {
   g.restore();
 }
 
-module.exports = { drawBase, deform, drawCore, drawPore, guide, tweezers };
+function drawSnap(g, effect, t) {
+  const { spot, end } = effect;
+  const arc = Math.sin(t * Math.PI);
+  const free = { x: end.x + arc * 4, y: end.y - arc * 7 };
+  const recoil = (1 - (1 - t) ** 4) * 0.78;
+  g.save();
+  g.globalAlpha *= 1 - t * t;
+  drawCore(g, spot, spot.x + (end.x - spot.x) * recoil,
+    spot.y + (end.y - spot.y) * recoil, free.x, free.y);
+  tweezers(g, free, true);
+  g.restore();
+}
+
+function drawLoupe(g, lens, visibility, photo, round, drawScene) {
+  const p = lens.spot, end = tip(p);
+  const scale = lens.radius / 70 * (0.78 + visibility * 0.22);
+  g.save();
+  g.translate(lens.x, lens.y);
+  g.scale(scale, scale);
+  g.globalAlpha *= visibility;
+  oval(g, 0, 5, 77, 77, shade(g, 0, 5, 77, 'rgba(19,25,18,.65)', 'rgba(19,25,18,0)'));
+  oval(g, 0, 2, 70, 70, '#152f29');
+  const brass = g.createLinearGradient(-42, -59, 36, 60);
+  brass.addColorStop(0, '#fff3c8');
+  brass.addColorStop(0.4, '#b58c59');
+  brass.addColorStop(0.72, '#805839');
+  brass.addColorStop(1, '#e7c28a');
+  oval(g, 0, 0, 70, 70, brass);
+  oval(g, 0, 0, 67.5, 67.5, '#183e35');
+  oval(g, 0, 0, 60, 60, brass);
+  g.save();
+  oval(g, 0, 0, 59, 59, '#d59d7b');
+  g.clip();
+  // 镜头对准孔口与镊尖的中点。长芯拉伸时逐渐拉远，让两端始终在镜内。
+  const length = Math.hypot(end.x - p.x, end.y - p.y);
+  const zoom = Math.min(4.2, 100 / (length + 10));
+  g.scale(zoom, zoom);
+  g.translate(-(p.x + end.x) / 2, -(p.y + end.y) / 2);
+  if (photo) {
+    const b = photoBox(round);
+    g.drawImage(photo, b.x, b.y, b.side, b.side);
+  }
+  drawScene();
+  g.restore();
+
+  const glass = g.createRadialGradient(0, 0, 42, 0, 0, 59);
+  glass.addColorStop(0, 'rgba(69,42,19,0)');
+  glass.addColorStop(1, 'rgba(69,42,19,.3)');
+  oval(g, 0, 0, 59, 59, glass);
+  g.beginPath();
+  g.arc(0, 0, 54, 3.75, 4.38);
+  g.lineWidth = 2.5;
+  g.strokeStyle = 'rgba(255,252,221,.55)';
+  g.lineCap = 'round';
+  g.stroke();
+
+  // 上半程显示露头进度，下半程显示实际拔出长度。
+  const progress = p.done ? 1 : (p.exposed + Math.hypot(p.dx, p.dy) / p.limit) / 2;
+  const angle = TAU * (progress - 0.25);
+  g.beginPath();
+  for (let i = 0; i < 40; i++) {
+    const a = i * TAU / 40;
+    const radius = i % 5 ? 0.65 : 1.3;
+    const x = 64 * Math.cos(a), y = 64 * Math.sin(a);
+    g.moveTo(x + radius, y);
+    g.arc(x, y, radius, 0, TAU);
+  }
+  g.fillStyle = '#b5b59a';
+  g.fill();
+  g.beginPath();
+  g.arc(0, 0, 64, -TAU / 4, angle);
+  g.lineWidth = 3;
+  g.strokeStyle = '#99edd1';
+  g.stroke();
+  oval(g, 64 * Math.cos(angle), 64 * Math.sin(angle), 2.8, 2.8, '#fff3bd');
+  g.restore();
+}
+
+module.exports = { drawBase, deform, drawPore, drawSnap, drawLoupe, guide, tweezers };

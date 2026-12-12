@@ -162,3 +162,40 @@ test('挤压声粒柔起柔收，停手后短暂淡出', () => {
     assert.ok(data.some(v => Math.abs(v) > 0.25));
   }
 });
+
+test('微距镜避开双指和毛孔，续推沿用原位置，切后台和换区收起', () => {
+  const { page, point, advance } = game();
+  const a = point(0);
+  page._canvas = { requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
+  page._width = 332;
+  page._height = 332;
+  page._layout = Board.layout(332, 332);
+  const tips = [-1, 1].map((sign, i) => ({ x: a.x + 166 + sign * 48, y: a.y + 166, identifier: i }));
+  page.onPress({ touches: tips });
+  const lens = page._loupe;
+  assert.ok(lens.x >= lens.radius && lens.x <= 332 - lens.radius);
+  assert.ok(lens.y >= lens.radius && lens.y <= 332 - lens.radius);
+  for (const finger of tips) {
+    assert.ok(Math.hypot(lens.x - finger.x, lens.y - finger.y) > lens.radius + 30);
+  }
+  page.onCancel();
+  assert.ok(Number.isFinite(lens.close));
+  advance(50);
+  page.onPress({ touches: tips });
+  assert.equal(page._loupe, lens);
+  assert.equal(lens.close, Infinity);
+  page.onHide();
+  assert.equal(page._loupe, null);
+  page.onShow();
+  page.onPress({ touches: tips });
+  page.onNext();
+  assert.equal(page._loupe, null);
+});
+
+test('快速甩动时回弹起点停在脱离长度，避免镊尖飞出镜外', () => {
+  for (const p of Board.makeBoard(1)) {
+    const start = { x: 0, y: 0, dx: 0, dy: 0 };
+    assert.ok(Board.pull(p, start, { x: 120, y: -420 }));
+    assert.ok(Math.abs(Math.hypot(p.dx, p.dy) - p.limit) < 1e-9);
+  }
+});
