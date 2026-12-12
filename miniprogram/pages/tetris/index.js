@@ -5,7 +5,8 @@
 // 硬降拖尾震屏、危险区红光等动画全部画在棋盘画布上。
 // 美术是木质透视 3D(utils/wood-3d.js):染色木块放在一只胡桃木槽里,
 // 镜头跟着方块和手机倾斜微微移动,侧面 / 槽壁随视角变化。
-const { WOOD, VARIANTS, drawPanel } = require('../../utils/wood-art.js');
+const { COLORS: WOOD, paintNight, star, glow } = require('./night.js');
+const { VARIANTS, shade } = require('../../utils/wood-art.js');
 const {
   makeView, wellMetrics, buildBlockAtlas, drawBlocks, drawFloorShadows, drawFrontSheen, buildWell, drawWell,
 } = require('../../utils/wood-3d.js');
@@ -17,10 +18,10 @@ const VISIBLE_ROWS = 20;
 const HIDDEN_ROWS = 2;                       // 顶部缓冲(出生区)
 const ROWS = VISIBLE_ROWS + HIDDEN_ROWS;
 
-const DAS_MS = 160;      // 按住方向后首次连发延迟
-const ARR_MS = 40;       // 连发间隔
-const SOFT_DAS_MS = 170; // 按住软降后开始连降前的延迟(点一下只降一格)
-const SOFT_MS = 50;      // 软降连降每行间隔
+const DAS_MS = 135;      // 按住方向后首次连发延迟
+const ARR_MS = 36;       // 连发间隔
+const SOFT_DAS_MS = 145; // 按住软降后开始连降前的延迟(点一下只降一格)
+const SOFT_MS = 40;      // 软降连降每行间隔
 const LOCK_MS = 500;     // 触底锁定延迟
 const LOCK_RESETS = 15;  // 锁定延迟最多重置次数
 const OVER_FILL_MS = 600;// 结束时灰块淹没动画
@@ -28,12 +29,19 @@ const OVER_FILL_MS = 600;// 结束时灰块淹没动画
 const BEST_KEY = 'tetris_best_v2';     // { marathon, sprint(毫秒), ultra, rise }
 const MODE_KEY = 'tetris_mode';
 
-// 玩法模式
+const OPTIONS_KEY = 'tetris_settings';
+const OPTIONS = [
+  { id: 'music', label: '音乐' },
+  { id: 'sound', label: '音效' },
+  { id: 'haptic', label: '震动' },
+  { id: 'motion', label: '动效' },
+];
+
 const MODES = {
-  marathon: { name: '经典', desc: '越来越快,看你能撑多久', metric: 'score' },
-  sprint:   { name: '40 行冲刺', desc: '最快速度消掉 40 行', metric: 'time', goalLines: 40 },
-  ultra:    { name: '2 分钟限时', desc: '两分钟内拿最高分', metric: 'score', timeLimit: 120000 },
-  rise:     { name: '木桩涨潮', desc: '木桩从底下往上涨,越涨越快', metric: 'score', rise: true },
+  marathon: { name: '经典', desc: '每消 10 行，速度提升一级' },
+  sprint:   { name: '40 行冲刺', desc: '以最快速度消除 40 行', goalLines: 40 },
+  ultra:    { name: '2 分钟限时', desc: '120 秒内挑战最高分', timeLimit: 120000 },
+  rise:     { name: '木桩涨潮', desc: '在木桩上升前腾出空间', rise: true },
 };
 const MODE_ORDER = ['marathon', 'sprint', 'ultra', 'rise'];
 // 木桩涨潮:第一根 9 秒后冒出来,之后每根快 0.35 秒,最快 2.8 秒一根
@@ -118,12 +126,12 @@ const PERFECT_SCORES = { 1: 800, 2: 1200, 3: 1800, 4: 2000 };
 // stagger:各列依次"崩开"的时间差(占动画时长比例),0 表示一整行同时崩;
 // 4 行从中间向两边崩,另加金色冲击波和火花
 const CLEAR_FX = {
-  1: { ms: 300, shake: 0,   chips: 2, flash: 0.6,  stagger: 0,    settleMs: 130, label: null },
-  2: { ms: 380, shake: 1.5, chips: 3, flash: 0.75, stagger: 0.26, settleMs: 150, label: { text: '双消!', color: '#FFE7C2', size: 0.95 } },
-  3: { ms: 440, shake: 3,   chips: 4, flash: 0.85, stagger: 0.3,  settleMs: 170, label: { text: '三消!', color: '#FFB25E', size: 1.12 } },
-  4: { ms: 580, shake: 6,   chips: 6, flash: 1,    stagger: 0.28, settleMs: 210, label: { text: 'TETRIS!', color: '#FFD46A', size: 1.45 }, gold: true },
+  1: { ms: 190, shake: 0,   chips: 2, flash: 0.6,  stagger: 0,    settleMs: 130, label: null },
+  2: { ms: 245, shake: 1.2, chips: 3, flash: 0.75, stagger: 0.26, settleMs: 150, label: { text: '双消!', color: '#FFE7C2', size: 0.95 } },
+  3: { ms: 295, shake: 2.2,   chips: 4, flash: 0.85, stagger: 0.3,  settleMs: 170, label: { text: '三消!', color: '#FFB25E', size: 1.12 } },
+  4: { ms: 365, shake: 3.8, chips: 4, flash: 1,    stagger: 0.28, settleMs: 210, label: { text: '四消！', color: '#FFD46A', size: 1.45 }, gold: true },
 };
-const MAX_PARTICLES = 280;
+const MAX_PARTICLES = 170;
 
 // 全清奖励和弦(Hz)
 const CHIME_MAJOR = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
@@ -148,17 +156,18 @@ function buildBlockList(cells) {
       const it = cells[r][c];
       if (!it) continue;
       const dy = it.dy || 0;
+      const dx = it.dx || 0;
       const solid = it.scale === undefined || it.scale >= 1;
       const same = (rr, cc) => {
         const o = cells[rr] && cells[rr][cc];
-        return !!o && solid && (o.dy || 0) === dy && (o.scale === undefined || o.scale >= 1);
+        return !!o && solid && (o.dx || 0) === dx && (o.dy || 0) === dy && (o.scale === undefined || o.scale >= 1);
       };
       let n = 0;
       if (same(r - 1, c)) n |= 1;
       if (r === rows - 1 || same(r + 1, c)) n |= 2;
       if (c === 0 || same(r, c - 1)) n |= 4;
       if (c === cols - 1 || same(r, c + 1)) n |= 8;
-      list.push({ x: c, y: r + dy, key: it.key, scale: it.scale, alpha: it.alpha, n });
+      list.push({ x: c + dx, y: r + dy, key: it.key, scale: it.scale, alpha: it.alpha, n });
     }
   }
   return list;
@@ -178,7 +187,7 @@ function spawnCol(type) {
 }
 
 // ── BGM 乐谱:8-bit 合成《Korobeiniki》(俄罗斯民歌,公有领域)──
-// 用 Web Audio 现场合成,方波主旋律 + 三角波贝斯 + 噪声踩镲,
+// 用 Web Audio 现场合成,三角波主旋律 + 低音 + 噪声踩镲,
 // 不依赖 mp3 资源。音符记法 [midi, 八分音符数],0 为休止。
 const BGM_BPM = 146;
 const BGM_MELODY = [
@@ -216,7 +225,7 @@ function buildBgmScore() {
   const events = [];
   let t = 0;
   BGM_MELODY.forEach(([m, n]) => {
-    if (m) events.push({ t, d: n * eighth * 0.9, f: midiFreq(m), w: 'square', v: 0.05 });
+    if (m) events.push({ t, d: n * eighth * 0.9, f: midiFreq(m), w: 'triangle', v: 0.087 });
     t += n * eighth;
   });
   const dur = t;
@@ -235,20 +244,6 @@ function buildBgmScore() {
 
 const BGM_SCORE = buildBgmScore();
 
-function clampChannel(v) {
-  return Math.max(0, Math.min(255, Math.round(v)));
-}
-
-function tint(color, amount) {
-  const hex = color.replace('#', '');
-  const r = parseInt(hex.slice(0, 2), 16);
-  const g = parseInt(hex.slice(2, 4), 16);
-  const b = parseInt(hex.slice(4, 6), 16);
-  const target = amount >= 0 ? 255 : 0;
-  const ratio = Math.abs(amount);
-  return `rgb(${clampChannel(r + (target - r) * ratio)}, ${clampChannel(g + (target - g) * ratio)}, ${clampChannel(b + (target - b) * ratio)})`;
-}
-
 Page({
   data: {
     score: 0,
@@ -257,15 +252,34 @@ Page({
     lines: 0,
     gameState: 'menu',      // 'menu' | 'playing' | 'paused' | 'over'
     isNewBest: false,
-    muted: false,
+    options: [],
+    help: false,
+    guide: [
+      { action: '轻点棋盘', effect: '顺时针旋转' },
+      { action: '左右拖动', effect: '横移方块' },
+      { action: '向下慢拖', effect: '逐格软降，每格 1 分' },
+      { action: '快速下滑', effect: '硬降到底，每格 2 分' },
+      { action: '上滑或点暂存', effect: '每块可换一次' },
+      { action: '金色标记', effect: '落下后可消除的行' },
+      { action: '连续消行', effect: '连击获得额外分数' },
+    ],
+    ticks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    progress: 0,
+    progressLabel: 'LV.1',
+    urgent: false,
+    holdUsed: false,
+    pieces: 0,
+    combo: 0,
+    maxChain: 0,
+    quads: 0,
     mode: 'marathon',
     modeName: '经典',
     modeList: [],           // 选模式面板:{ id, name, desc, best }
-    hudLabel: 'SCORE',      // 顶栏右侧:分数,冲刺模式显示用时
+    hudLabel: '得分',      // 顶栏右侧:分数,冲刺模式显示用时
     hudValue: '0',
-    stat1Label: 'LINES',    // 侧栏小木牌两行
+    stat1Label: '消行',    // 侧栏小木牌两行
     stat1Value: '0',
-    stat2Label: 'BEST',
+    stat2Label: '最高分',
     stat2Value: '0',
     result: null,           // 结算:{ title, mainLabel, main, cells: [{ label, value }] }
   },
@@ -275,6 +289,14 @@ Page({
     let bests = {};
     try { bests = wx.getStorageSync(BEST_KEY) || {}; } catch (e) {}
     this._bests = bests;
+    this._options = { music: true, sound: true, haptic: true, motion: true };
+    try {
+      const saved = wx.getStorageSync(OPTIONS_KEY);
+      OPTIONS.forEach(({ id }) => {
+        if (saved && typeof saved[id] === 'boolean') this._options[id] = saved[id];
+      });
+    } catch (e) {}
+    this._syncOptions();
     let mode = 'marathon';
     try { mode = wx.getStorageSync(MODE_KEY) || 'marathon'; } catch (e) {}
     this._mode = MODES[mode] ? mode : 'marathon';
@@ -285,23 +307,38 @@ Page({
   },
 
   onReady() {
-    const info = wx.getSystemInfoSync();
-    this._dpr = info.pixelRatio || 2;
+    this._mountCanvases();
+  },
 
+  onResize() {
+    if (this._isReady) {
+      this.onPause();
+      wx.nextTick(() => this._mountCanvases());
+    }
+  },
+
+  _mountCanvases() {
+    if (this._disposed) return;
+    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    this._dpr = Math.min(3, info.pixelRatio || 2);
     const query = wx.createSelectorQuery().in(this);
-    query.select('#tetris-canvas').fields({ node: true, size: true });
-    query.select('#next-canvas').fields({ node: true, size: true });
-    query.select('#hold-canvas').fields({ node: true, size: true });
+    ['tetris-canvas', 'next-canvas', 'hold-canvas', 'night'].forEach(id => {
+      query.select('#' + id).fields({ node: true, size: true });
+    });
     query.exec(res => {
-      if (!res || !res[0] || !res[0].node) return;
-      const setup = (r) => {
-        const node = r.node;
-        node.width = Math.round(r.width * this._dpr);
-        node.height = Math.round(r.height * this._dpr);
+      if (this._disposed || !res || !res[0] || !res[0].node) return;
+      this._stopLoop();
+      const setup = ({ node, width, height }) => {
+        node.width = Math.round(width * this._dpr);
+        node.height = Math.round(height * this._dpr);
         const ctx = node.getContext('2d');
         ctx.scale(this._dpr, this._dpr);
-        return { node, ctx, w: r.width, h: r.height };
+        return { node, ctx, w: width, h: height };
       };
+      if (res[3] && res[3].node) {
+        const sky = setup(res[3]);
+        paintNight(sky.ctx, sky.w, sky.h);
+      }
       const board = setup(res[0]);
       this._boardCanvas = board.node;
       this._ctx = board.ctx;
@@ -320,30 +357,34 @@ Page({
         this._holdH = hold.h;
       }
       this._computeMetrics();
-      this._isReady = true;
-      this._startTilt();
-      this._showMenu();
+      if (!this._isReady) {
+        this._isReady = true;
+        this._showMenu();
+        if (this._pendingMode) this._startGame();
+      } else {
+        this._drawNext();
+        this._drawHold();
+        this._draw(this._now);
+        this._startLoop();
+      }
     });
   },
 
   onShow() {
-    if (!this._isReady) return;
-    this._startLoop();
-    this._startTilt();
-    if (this._state === 'play' || this._state === 'clearing') this._playBgm();
+    this._hidden = false;
+    if (this._isReady) this._startLoop();
   },
 
   onHide() {
-    if (this._state === 'play' || this._state === 'clearing') {
-      this._state = 'pause';
-      this.setData({ gameState: 'paused' });
-    }
+    this._hidden = true;
+    this.onPause();
     this._pauseBgm();
     this._stopLoop();
     this._stopTilt();
   },
 
   onUnload() {
+    this._disposed = true;
     this._stopLoop();
     this._stopTilt();
     this._destroyAudio();
@@ -386,8 +427,8 @@ Page({
   _paintShareBoard(g, box) {
     const make = (w, h) => wx.createOffscreenCanvas({ type: '2d', width: w, height: h });
     const m = wellMetrics(box.w, box.h, COLS, VISIBLE_ROWS);
-    const well = buildWell(make, box.w, box.h, 2, m);
-    const atlas = buildBlockAtlas(make, m.cell, 2);
+    const well = buildWell(make, box.w, box.h, 2, m, { floorWood: '#17333F' });
+    const atlas = buildBlockAtlas(make, m.cell, 2, WOOD);
     let board = this._board;
     const hasCells = board && board.some(row => row.some(Boolean));
     if (!hasCells) {
@@ -423,6 +464,13 @@ Page({
     this._lines = 0;
     this._level = 1;
     this._combo = -1;
+    this._maxChain = 0;
+    this._pieces = 0;
+    this._quads = 0;
+    this._touch = null;
+    this._buffer = {};
+    this._slide = null;
+    this._lastHud = 0;
     this._b2b = false;
     this._gravMs = this._gravityMs(1);
     this._gravAcc = 0;
@@ -437,11 +485,12 @@ Page({
     this._fx = {
       labels: [], trail: null, shake: 0, overStart: 0,
       clearRows: [], clearSet: new Set(), clearStart: 0, clearMs: 300, clearTier: 1, clearTspin: false,
-      particles: [], pops: [], wave: null, settle: null, lastDraw: 0,
+      landing: null, particles: [], pops: [], wave: null, settle: null, lastDraw: 0,
     };
   },
 
   _startGame() {
+    this._pendingMode = false;
     this._reset();
     this._elapsed = 0;
     this._finished = false;
@@ -454,9 +503,10 @@ Page({
       gameState: 'playing', isNewBest: false, result: null,
       mode: this._mode, modeName: MODES[this._mode].name,
     });
-    this._syncHud(true);
     this._spawn();
-    this._drawHold();
+    this._syncHud(true);
+    this._draw(this._now);
+    this._startTilt();
     this._startLoop();
     this._playBgm();
   },
@@ -466,7 +516,7 @@ Page({
   _refreshModeList() {
     const modeList = MODE_ORDER.map(id => {
       const b = this._bests[id];
-      let best = '还没有纪录';
+      let best = '';
       if (b) best = id === 'sprint' ? `最快 ${fmtTime(b, true)}` : `最高 ${b}`;
       return { id, name: MODES[id].name, desc: MODES[id].desc, best, current: id === this._mode };
     });
@@ -476,20 +526,21 @@ Page({
   _showMenu() {
     this._reset();
     this._state = 'menu';
+    this._stopLoop();
+    this._stopTilt();
     this._pauseBgm();
     this._refreshModeList();
     this.setData({ gameState: 'menu', result: null });
-    this._drawNext();
-    this._drawHold();
-    this._startLoop();
+    this._finished = false;
   },
 
   onPickMode(e) {
     const id = e.currentTarget.dataset.mode;
-    if (!MODES[id] || !this._isReady) return;
+    if (!MODES[id] || this.data.gameState !== 'menu') return;
     this._mode = id;
     try { wx.setStorageSync(MODE_KEY, id); } catch (err) {}
-    this._startGame();
+    if (this._isReady) this._startGame();
+    else this._pendingMode = true;
   },
 
   onChangeMode() {
@@ -501,29 +552,44 @@ Page({
   _syncHud(force) {
     const m = MODES[this._mode];
     const best = this._bests[this._mode];
-    let hud;
-    if (this._mode === 'sprint') {
-      hud = {
-        hudLabel: 'TIME', hudValue: fmtTime(this._elapsed, true),
-        stat1Label: 'LINES', stat1Value: `${Math.min(this._lines, m.goalLines)}/${m.goalLines}`,
-        stat2Label: 'BEST', stat2Value: best ? fmtTime(best, true) : '--',
-      };
-    } else if (this._mode === 'ultra') {
-      hud = {
-        hudLabel: 'SCORE', hudValue: String(this._score),
-        stat1Label: 'TIME', stat1Value: fmtTime(m.timeLimit - this._elapsed + 999, false),
-        stat2Label: 'BEST', stat2Value: String(best || 0),
-      };
-    } else {
-      hud = {
-        hudLabel: 'SCORE', hudValue: String(this._score),
-        stat1Label: 'LINES', stat1Value: String(this._lines),
-        stat2Label: 'BEST', stat2Value: String(best || 0),
-      };
+    const hud = {
+      hudLabel: '得分', hudValue: String(this._score),
+      stat1Label: '消行', stat1Value: String(this._lines),
+      stat2Label: '最高分', stat2Value: String(best || 0),
+      progress: this._lines % 10, progressLabel: 'LV.' + this._level, urgent: false,
+      combo: this._combo + 1, pieces: this._pieces, holdUsed: this._holdUsed,
+    };
+    if (m.goalLines) {
+      // 只限制跨线程的计时文本更新频率，结算仍取实际时间。
+      if (force || this._now - this._lastHud >= 50) {
+        hud.hudValue = fmtTime(this._elapsed, true);
+        this._lastHud = this._now;
+      } else {
+        hud.hudValue = this.data.hudValue;
+      }
+      hud.hudLabel = '用时';
+      hud.stat1Value = Math.min(this._lines, m.goalLines) + '/' + m.goalLines;
+      hud.stat2Label = '最快';
+      hud.stat2Value = best ? fmtTime(best, true) : '--';
+      hud.progressLabel = Math.min(this._lines, m.goalLines) + ' 行';
+      hud.progress = Math.floor(10 * this._lines / m.goalLines);
+    } else if (m.timeLimit) {
+      const left = Math.max(0, m.timeLimit - this._elapsed);
+      hud.stat1Label = '倒计时';
+      hud.stat1Value = fmtTime(left + 999, false);
+      hud.progress = Math.ceil(10 * left / m.timeLimit);
+      hud.urgent = left <= 10000;
+    } else if (m.rise) {
+      const left = this._riseInterval() - this._riseAcc;
+      hud.progressLabel = Math.ceil(left / 1000) + ' 秒';
+      hud.progress = Math.floor(10 * this._riseAcc / this._riseInterval());
+      hud.urgent = left < RISE_WARN_MS;
     }
-    const d = this.data;
-    const changed = force || Object.keys(hud).some(k => d[k] !== hud[k]);
-    if (changed) this.setData(hud);
+    const patch = {};
+    Object.keys(hud).forEach(k => {
+      if (hud[k] !== this.data[k]) patch[k] = hud[k];
+    });
+    if (Object.keys(patch).length) this.setData(patch);
   },
 
   // 冲刺消满 40 行 / 限时到点:不是失败,直接结算(不放灰木块淹没动画)
@@ -568,29 +634,56 @@ Page({
   },
 
   onPause() {
-    if (this._state !== 'play') return;
+    if (this._state !== 'play' && this._state !== 'clearing') return;
+    this._resumeState = this._state;
     this._state = 'pause';
+    this._touch = null;
+    this._buffer = {};
+    this._input.dir = 0;
+    this._input.soft = false;
+    this._syncHud(true);
     this.setData({ gameState: 'paused' });
     this._pauseBgm();
+    this._stopTilt();
+    this._stopLoop();
   },
 
   onResume() {
     if (this._state !== 'pause') return;
-    this._state = 'play';
-    this._input.dir = 0;
-    this._input.soft = false;
+    this._state = this._resumeState;
     this.setData({ gameState: 'playing' });
+    this._startLoop();
+    this._startTilt();
     this._playBgm();
   },
 
-  onToggleMute() {
-    const muted = !this.data.muted;
-    this.setData({ muted });
-    if (muted) {
-      this._pauseBgm();
-    } else if (this._state === 'play' || this._state === 'clearing') {
-      this._playBgm();
+  onHelp() {
+    this.setData({ help: !this.data.help });
+  },
+
+  _syncOptions() {
+    const options = OPTIONS.map(item => ({ ...item, on: this._options[item.id] }));
+    this.setData({ options });
+  },
+
+  onOption(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!OPTIONS.some(item => item.id === id)) return;
+    this._options[id] = !this._options[id];
+    this._syncOptions();
+    try { wx.setStorageSync(OPTIONS_KEY, this._options); } catch (err) {}
+    if (id === 'haptic') this._buzz('light');
+    if (id === 'sound') this._sfx('rotate');
+    if (id === 'motion' && !this._options.motion && this._fx) {
+      this._fx.particles = [];
+      this._fx.shake = 0;
+      this._fx.wave = this._fx.trail = this._fx.settle = this._slide = null;
     }
+  },
+
+  _buzz(type) {
+    if (!this._options.haptic || !wx.vibrateShort) return;
+    try { wx.vibrateShort({ type, fail: this.noop }); } catch (e) {}
   },
 
   // ── 发牌 ────────────────────────────────────────────────
@@ -608,14 +701,23 @@ Page({
     this._refillQueue();
     this._drawNext();
     if (!this._setPiece(type)) return false;
+    const refresh = this._holdUsed || !this._pieces;
     this._holdUsed = false;
+    if (refresh) this._drawHold();
     return true;
   },
 
   _setPiece(type) {
     // vars:4 个格子各自的木纹变体,落定后跟着格子存进棋盘(如 'T2')
     const vars = [0, 1, 2, 3].map(() => Math.floor(Math.random() * VARIANTS));
-    this._cur = { type, vars, rot: 0, row: 0, col: spawnCol(type) };
+    // 第一帧就看到完整方块。高堆时从缓冲区探入，保留贴顶救场的机会。
+    const col = spawnCol(type);
+    let row = 0;
+    const target = HIDDEN_ROWS - (type === 'I' ? 1 : 0);
+    while (row < target && !this._collidesAt(type, 0, row + 1, col)) row++;
+    this._slide = null;
+    this._touch = null;
+    this._cur = { type, vars, rot: 0, row, col };
     this._gravAcc = 0;
     this._lockMs = 0;
     this._lockResets = 0;
@@ -662,11 +764,22 @@ Page({
     if (!this._cur || this._collidesAt(this._cur.type, this._cur.rot, this._cur.row, this._cur.col + dir)) {
       return false;
     }
+    if (this._options.motion) {
+      const offset = this._slideOffset(this._now);
+      this._slide = { dx: Math.max(-1, Math.min(1, offset - dir)), start: this._now };
+    }
     this._cur.col += dir;
     this._lastRotate = null;
     if (this._grounded()) this._resetLock();
     this._sfx('move');
     return true;
+  },
+
+  _slideOffset(ts) {
+    if (!this._slide) return 0;
+    const t = (ts - this._slide.start) / 58;
+    if (t >= 1) { this._slide = null; return 0; }
+    return this._slide.dx * Math.pow(1 - t, 3);
   },
 
   _rotate(dir) {
@@ -678,6 +791,7 @@ Page({
     for (let i = 0; i < kicks.length; i++) {
       const [dr, dc] = kicks[i];
       if (!this._collidesAt(p.type, to, p.row + dr, p.col + dc)) {
+        this._slide = null;
         p.rot = to;
         p.row += dr;
         p.col += dc;
@@ -707,6 +821,7 @@ Page({
     if (!this._cur) return;
     const dist = this._dropDistance();
     this._cur.row += dist;
+    if (dist > 0) this._lastRotate = null;
     if (dist > 0) this._addScore(dist * 2);
     // 拖尾:记录每列的起止行
     const perCol = {};
@@ -732,6 +847,7 @@ Page({
   },
 
   onHold() {
+    if (this._state === 'clearing') { this._buffer.hold = true; return; }
     if (this._state !== 'play' || !this._cur || this._holdUsed) return;
     const t = this._cur.type;
     if (!this._hold) {
@@ -779,6 +895,11 @@ Page({
       if (r >= HIDDEN_ROWS) allHidden = false;
     }
     if (allHidden) { this._gameOver(); return; }
+    this._touch = null;
+    this._pieces++;
+    if (this._options.motion) {
+      this._fx.landing = { cells, start: this._now, hard: this._hardLanding };
+    }
     this._cur = null;
     this._computeStackTop();
 
@@ -787,6 +908,13 @@ Page({
       if (this._board[r].every(cell => !!cell)) rows.push(r);
     }
     const pts = this._scoreLock(rows.length, tspin);
+    if (rows.length) {
+      this._maxChain = Math.max(this._maxChain, this._combo + 1);
+      if (rows.length === 4) this._quads++;
+      this._buzz(rows.length >= 3 || tspin ? 'heavy' : 'medium');
+    } else if (this._hardLanding) {
+      this._buzz('light');
+    }
     // 落地声先响,消行的断裂 / 爆炸晚 20ms 叠上去;有消行时落地声压低,两层加起来不爆音
     this._sfx(this._hardLanding ? 'harddrop' : 'lock', 1, rows.length ? 0.5 : 1);
 
@@ -798,12 +926,12 @@ Page({
       fx.clearRows = rows;
       fx.clearSet = new Set(rows);
       fx.clearStart = this._now;
-      fx.clearMs = tier.ms + (tspin ? 60 : 0);
+      fx.clearMs = tier.ms + (tspin ? 30 : 0);
       fx.clearTier = n;
       fx.clearTspin = !!tspin;
       fx.shake = Math.max(fx.shake, tier.shake + (tspin ? 1.5 : 0));
       this._kickCam(n * 2.5 + (tspin ? 2 : 0));
-      this._spawnClearFx(rows, tier, pts);
+      if (this._options.motion) this._spawnClearFx(rows, tier, pts);
       this._playClearSfx(n, !!tspin, this._combo);
     } else {
       if (tspin) this._playClearSfx(0, true, 0);
@@ -834,6 +962,7 @@ Page({
     const list = fx.particles;
     const rnd = (a, b) => a + Math.random() * (b - a);
     const midX = x - h + (COLS * cell) / 2;
+    const chips = Math.min(tier.chips, Math.floor(MAX_PARTICLES / (vis.length * COLS)) - (tier.gold ? 3 : 0));
     vis.forEach(r => {
       const cy = y + (r - HIDDEN_ROWS) * cell - h + cell / 2;
       for (let c = 0; c < COLS; c++) {
@@ -843,7 +972,7 @@ Page({
         const cx = x + c * cell - h + cell / 2;
         const born = now + this._clearPopAt(c) * ms;
         const out = tier.gold ? Math.sign(cx - midX) || 1 : 0;
-        for (let i = 0; i < tier.chips; i++) {
+        for (let i = 0; i < chips; i++) {
           if (list.length >= MAX_PARTICLES) break;
           list.push({
             kind: 'chip', born, life: rnd(450, 800),
@@ -853,7 +982,7 @@ Page({
             g: cell * 32,
             rot: rnd(0, Math.PI), vr: rnd(-14, 14),
             w: cell * rnd(0.2, 0.38), hgt: cell * rnd(0.08, 0.15),
-            color: Math.random() < 0.5 ? base : tint(base, Math.random() < 0.5 ? 0.3 : -0.3),
+            color: Math.random() < 0.5 ? base : shade(base, Math.random() < 0.5 ? 0.3 : -0.3),
           });
         }
         if (tier.chips >= 4 && list.length < MAX_PARTICLES) {
@@ -933,7 +1062,7 @@ Page({
     }
     while (kept.length < ROWS) { kept.unshift(Array(COLS).fill('')); shift.unshift(0); }
     this._board = kept;
-    if (shift.some(v => v > 0)) {
+    if (this._options.motion && shift.some(v => v > 0)) {
       const tier = CLEAR_FX[Math.min(4, n)];
       this._fx.settle = { start: this._now, ms: tier.settleMs, shift, landShake: Math.min(3, n * 0.7) };
     }
@@ -956,8 +1085,7 @@ Page({
         this._completeRun('完成!');
         return;
       }
-      this._state = 'play';
-      this._spawn();
+      this._afterClear();
       return;
     }
     const nextLevel = Math.floor(this._lines / 10) + 1;
@@ -969,8 +1097,22 @@ Page({
     }
     this.setData({ lines: this._lines, level: this._level });
 
+    this._afterClear();
+  },
+
+  _afterClear() {
+    const limit = MODES[this._mode].timeLimit;
+    if (limit && this._elapsed >= limit) {
+      this._completeRun('时间到！');
+      return;
+    }
     this._state = 'play';
-    this._spawn();
+    const buffer = this._buffer;
+    this._buffer = {};
+    if (!this._spawn()) return;
+    if (buffer.hold) this.onHold();
+    if (buffer.rot) this._rotate(buffer.rot);
+    if (buffer.dir) this._shift(buffer.dir);
   },
 
   _computeStackTop() {
@@ -1006,6 +1148,8 @@ Page({
   // 结算:按模式比较纪录(冲刺比用时、只有完成才算;其他比分数),组装结算木牌
   _finishOver() {
     this._state = 'over';
+    this._stopLoop();
+    this._stopTilt();
     const mode = this._mode;
     const old = this._bests[mode];
     let isNewBest = false;
@@ -1045,6 +1189,8 @@ Page({
       level: this._level,
       lines: this._lines,
       gameState: 'over',
+      maxChain: this._maxChain,
+      quads: this._quads,
       isNewBest,
       result,
     });
@@ -1057,30 +1203,33 @@ Page({
 
   // ── 主循环 ──────────────────────────────────────────────
   _startLoop() {
-    if (this._raf || !this._boardCanvas) return;
-    this._lastTs = 0;
-    const step = (ts) => {
+    if (this._raf != null || !this._boardCanvas || this._hidden || this._disposed ||
+        ['menu', 'pause', 'over'].includes(this._state)) return;
+    this._lastTs = null;
+    const step = ts => {
       this._raf = this._boardCanvas.requestAnimationFrame(step);
-      const dt = this._lastTs ? Math.min(50, ts - this._lastTs) : 16;
+      // 只累计前台运行的时间。动画和计时共用一个时钟，按下暂停不会丢掉半次消行。
+      const delta = this._lastTs == null ? 0 : Math.max(0, ts - this._lastTs);
       this._lastTs = ts;
-      this._update(dt, ts);
-      this._draw(ts);
+      this._now += delta;
+      this._update(Math.min(100, delta), this._now, delta);
+      this._draw(this._now);
     };
     this._raf = this._boardCanvas.requestAnimationFrame(step);
   },
 
   _stopLoop() {
-    if (this._raf && this._boardCanvas) this._boardCanvas.cancelAnimationFrame(this._raf);
+    if (this._raf != null && this._boardCanvas) this._boardCanvas.cancelAnimationFrame(this._raf);
     this._raf = null;
   },
 
-  _update(dt, ts) {
+  _update(dt, ts, elapsed = dt) {
     this._now = ts;
-
     // 计时:游戏进行中(含消行动画)才走
     if (this._state === 'play' || this._state === 'clearing') {
-      this._elapsed += dt;
       const lim = MODES[this._mode].timeLimit;
+      this._elapsed += elapsed;
+      if (lim) this._elapsed = Math.min(lim, this._elapsed);
       // 到点时若正在消行,等这次消完再结算
       if (lim && this._elapsed >= lim && this._state === 'play') {
         this._elapsed = lim;
@@ -1088,7 +1237,7 @@ Page({
       }
     }
     if (this._state === 'play' && MODES[this._mode].rise) {
-      this._riseAcc += dt;
+      this._riseAcc += elapsed;
       if (this._riseAcc >= this._riseInterval()) {
         this._riseAcc = 0;
         this._addGarbage();
@@ -1101,7 +1250,7 @@ Page({
       if (inp.dir) {
         inp.das += dt;
         if (inp.das >= DAS_MS) {
-          inp.arr += dt;
+          inp.arr += inp.das - dt < DAS_MS ? ARR_MS + inp.das - DAS_MS : dt;
           while (inp.arr >= ARR_MS) {
             inp.arr -= ARR_MS;
             if (!this._shift(inp.dir)) { inp.arr = 0; break; }
@@ -1150,7 +1299,7 @@ Page({
       this._fx.settle = null;
     }
 
-    this._updateCam(dt);
+    if (this._options.motion) this._updateCam(dt);
 
     // HUD 按需同步(文字变了才 setData)
     if (this._state !== 'menu' && this._state !== 'over') this._syncHud(false);
@@ -1181,12 +1330,12 @@ Page({
   },
 
   _kickCam(power) {
-    if (this._cam) this._cam.vy += power;
+    if (this._cam && this._options.motion) this._cam.vy += power;
   },
 
   // 加速度计:只取相对变化(基线慢慢跟上),所以手机怎么拿都行,转一下就看到侧面
   _startTilt() {
-    if (this._onAccel || typeof wx.startAccelerometer !== 'function' || typeof wx.onAccelerometerChange !== 'function') return;
+    if (!this._options.motion || this._onAccel || typeof wx.startAccelerometer !== 'function' || typeof wx.onAccelerometerChange !== 'function') return;
     const t = { bx: null, by: null };
     this._onAccel = (res) => {
       const cam = this._cam;
@@ -1235,8 +1384,8 @@ Page({
     this._art = null;
     try {
       const make = (w, h) => wx.createOffscreenCanvas({ type: '2d', width: w, height: h });
-      const well = buildWell(make, this._W, this._H, this._dpr, this._rect);
-      const atlas = buildBlockAtlas(make, this._rect.cell, this._dpr);
+      const well = buildWell(make, this._W, this._H, this._dpr, this._rect, { floorWood: '#17333F' });
+      const atlas = buildBlockAtlas(make, this._rect.cell, this._dpr, WOOD);
       this._art = { make, atlas, well, img: {}, mini: {} };
       this._bake('atlas', atlas.canvas);
       this._bake('floor', well.floor);
@@ -1248,12 +1397,15 @@ Page({
   },
 
   _bake(key, canvas) {
+    const art = this._art;
+    if (!wx.canvasToTempFilePath) return;
     wx.canvasToTempFilePath({
       canvas,
       fileType: 'png',
       success: r => {
+        if (this._disposed || this._art !== art) return;
         const img = this._boardCanvas.createImage();
-        img.onload = () => { if (this._art) this._art.img[key] = img; };
+        img.onload = () => { if (this._art === art) art.img[key] = img; };
         img.src = r.tempFilePath;
       },
     });
@@ -1265,7 +1417,7 @@ Page({
     if (!art) return null;
     if (!art.mini[cell]) {
       try {
-        art.mini[cell] = buildBlockAtlas(art.make, cell, this._dpr);
+        art.mini[cell] = buildBlockAtlas(art.make, cell, this._dpr, WOOD);
       } catch (e) {
         return null;
       }
@@ -1281,14 +1433,15 @@ Page({
     const atlas = art && art.atlas;
     const h = 0;
     const fx = this._fx;
-    const live = this._state === 'play' || this._state === 'pause';
+    const phase = this._state === 'pause' ? this._resumeState : this._state;
+    const live = phase === 'play';
     const v = this._view;
 
     ctx.clearRect(0, 0, this._W, this._H);
     ctx.save();
     let sx = 0;
     let sy = 0;
-    if (fx.shake > 0.3) {
+    if (this._options.motion && fx.shake > 0.3) {
       sx = (Math.random() * 2 - 1) * fx.shake;
       sy = (Math.random() * 2 - 1) * fx.shake;
       ctx.translate(sx, sy);
@@ -1307,8 +1460,11 @@ Page({
     if (art) {
       drawWell(ctx, v, art.well, art.img);
     } else {
-      ctx.fillStyle = '#4A2C18';
+      ctx.fillStyle = '#17333F';
       ctx.fillRect(x, y, width, height);
+      ctx.fillStyle = '#0D2730';
+      for (let r = 1; r < VISIBLE_ROWS; r++) ctx.fillRect(x, y + r * cell, width, 1);
+      for (let c = 1; c < COLS; c++) ctx.fillRect(x + c * cell, y, 1, height);
     }
 
     // 木桩涨潮预警:快冒出来时底部一条琥珀色光带闪烁
@@ -1338,7 +1494,7 @@ Page({
     // 木块表:落定的、正在下落的、结束时淹没的灰木块合成一张表,一次画完
     // (侧面先、正面后,遮挡关系由镜头透视自然决定)
     const cells = [];
-    const clearing = this._state === 'clearing';
+    const clearing = phase === 'clearing';
     const p = clearing ? Math.min(1, (ts - fx.clearStart) / fx.clearMs) : 0;
     const popAt = [];
     if (clearing) for (let c = 0; c < COLS; c++) popAt.push(this._clearPopAt(c));
@@ -1375,44 +1531,17 @@ Page({
       cells.push(row);
     }
     if (this._cur && live) {
-      const curAlpha = this._lockMs > 0 ? 0.82 : 1;
+      const dx = this._slideOffset(ts);
       this._curCells().forEach(([r, c], i) => {
         if (r < HIDDEN_ROWS) return;
-        cells[r - HIDDEN_ROWS][c] = { key: this._cur.type + this._cur.vars[i], alpha: curAlpha };
+        cells[r - HIDDEN_ROWS][c] = { key: this._cur.type + this._cur.vars[i], dx };
       });
     }
     const blocks = buildBlockList(cells);
 
-    // 幽灵投影:落点处一层很淡的底色 + 整块轮廓(只描外沿,不画格子内部的线)
-    if (this._cur && live) {
-      const ghostDist = this._dropDistance();
-      if (ghostDist > 0) {
-        const color = PIECE_COLORS[this._cur.type];
-        const gcells = this._curCells(this._cur.rot, this._cur.row + ghostDist, this._cur.col)
-          .filter(([r]) => r >= HIDDEN_ROWS);
-        const has = (r, c) => gcells.some(([gr, gc]) => gr === r && gc === c);
-        ctx.save();
-        ctx.globalAlpha = 0.14;
-        ctx.fillStyle = color;
-        gcells.forEach(([r, c]) => ctx.fillRect(x + c * cell, y + (r - HIDDEN_ROWS) * cell, cell, cell));
-        ctx.globalAlpha = 0.85;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
-        const i = 1.5;
-        ctx.beginPath();
-        gcells.forEach(([r, c]) => {
-          const px = x + c * cell;
-          const py = y + (r - HIDDEN_ROWS) * cell;
-          if (!has(r - 1, c)) { ctx.moveTo(px + i, py + i); ctx.lineTo(px + cell - i, py + i); }
-          if (!has(r + 1, c)) { ctx.moveTo(px + i, py + cell - i); ctx.lineTo(px + cell - i, py + cell - i); }
-          if (!has(r, c - 1)) { ctx.moveTo(px + i, py + i); ctx.lineTo(px + i, py + cell - i); }
-          if (!has(r, c + 1)) { ctx.moveTo(px + cell - i, py + i); ctx.lineTo(px + cell - i, py + cell - i); }
-        });
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
+    // 落点用逻辑坐标，横移动画不会改变硬降目的地。
+    const target = live && this._cur ? this._landingTarget() : null;
+    if (target && target.dist) this._drawGuide(ctx, target);
 
     if (atlas) {
       drawFloorShadows(ctx, v, blocks);
@@ -1430,6 +1559,9 @@ Page({
         this._blockRect(ctx, x + b.x * cell + (cell - size) / 2, y + b.y * cell + (cell - size) / 2, size, WOOD[b.key[0]], b.alpha === undefined ? 1 : b.alpha);
       });
     }
+
+    if (target) this._drawTarget(ctx, target, ts);
+    if (fx.landing) this._drawImpact(ctx, ts);
 
     // 消行行的闪光颜色:普通暖白、T-Spin 淡紫、4 行金色
     const glowRGB = fx.clearTspin ? '230, 200, 255' : (fx.clearTier >= 4 ? '255, 222, 130' : '255, 246, 222');
@@ -1464,24 +1596,31 @@ Page({
       }
     }
 
-    // 硬降拖尾
-    if (fx.trail && ts - fx.trail.start < 160) {
-      const a = 1 - (ts - fx.trail.start) / 160;
-      ctx.fillStyle = fx.trail.color;
-      ctx.globalAlpha = 0.28 * a;
+    if (fx.trail && this._options.motion && ts - fx.trail.start < 155) {
+      const t = (ts - fx.trail.start) / 155;
       fx.trail.cols.forEach(({ c, toRow, dist }) => {
-        const top = Math.max(HIDDEN_ROWS, toRow - dist);
-        const py = y + (top - HIDDEN_ROWS) * cell;
-        const ph = (toRow - top) * cell;
-        if (ph > 0) ctx.fillRect(x + c * cell + cell * 0.15, py, cell * 0.7, ph);
+        const bottom = y + (toRow - HIDDEN_ROWS) * cell;
+        const len = Math.min(11, dist, toRow - HIDDEN_ROWS) * cell * (1 - t);
+        if (len <= 0) return;
+        const gradient = ctx.createLinearGradient(0, bottom - len, 0, bottom);
+        gradient.addColorStop(0, 'rgba(255,255,255,0)');
+        gradient.addColorStop(0.8, fx.trail.color);
+        gradient.addColorStop(1, '#FFF9D3');
+        ctx.fillStyle = gradient;
+        ctx.globalAlpha = 0.38 * (1 - t);
+        ctx.fillRect(x + (c + 0.12) * cell, bottom - len, cell * 0.76, len);
+        ctx.globalAlpha = 0.9 * (1 - t);
+        ctx.fillRect(x + (c + 0.24) * cell, bottom - len, 1.5, len);
       });
       ctx.globalAlpha = 1;
-    } else if (fx.trail) {
+    } else {
       fx.trail = null;
     }
 
     // 槽口围边盖在最上面
     if (art) ctx.drawImage(art.img.rim || art.well.rim, 0, 0, this._W, this._H);
+
+    this._drawInlay(ctx, target, clearing);
 
     // 消行特效:冲击波、木屑 / 木粉 / 火花、+分数,都盖在围边上面
     const pdt = fx.lastDraw ? Math.min(50, ts - fx.lastDraw) / 1000 : 0.016;
@@ -1529,6 +1668,120 @@ Page({
     }
 
     ctx.restore();
+  },
+
+  // 预判可消行，共用碰撞计算。只检查落点涉及的行。
+  _landingTarget() {
+    const p = this._cur;
+    const dist = this._dropDistance();
+    const cells = this._curCells(p.rot, p.row + dist, p.col).filter(([r]) => r >= HIDDEN_ROWS);
+    const rows = [];
+    cells.forEach(([r]) => {
+      if (!rows.includes(r) && this._board[r].every((key, c) =>
+        key || cells.some(([rr, cc]) => rr === r && cc === c))) rows.push(r);
+    });
+    return { cells, dist, rows, color: WOOD[p.type] };
+  },
+
+  _drawGuide(g, target) {
+    const { cell, x, y } = this._rect;
+    const { cells, dist, color } = target;
+    if (!cells.length) return;
+    g.save();
+    g.fillStyle = color;
+    g.globalAlpha = 0.075;
+    // 每列只画一根光柱，避免竖直长条的多格透明度叠加。
+    const tops = {};
+    cells.forEach(([r, c]) => { tops[c] = Math.min(tops[c] || ROWS, r); });
+    Object.keys(tops).forEach(c => {
+      const top = Math.max(0, tops[c] - HIDDEN_ROWS - dist + 1);
+      g.fillRect(x + c * cell, y + top * cell, cell, (tops[c] - HIDDEN_ROWS - top) * cell);
+    });
+    g.globalAlpha = 0.27;
+    cells.forEach(([r, c]) => g.fillRect(x + c * cell, y + (r - HIDDEN_ROWS) * cell, cell, cell));
+    g.restore();
+  },
+
+  _drawTarget(g, target, ts) {
+    const { cells, dist, rows, color } = target;
+    const { x, y, cell, width } = this._rect;
+    const has = (r, c) => cells.some(([rr, cc]) => rr === r && cc === c);
+    const lock = Math.min(1, this._lockMs / LOCK_MS);
+    const pulse = this._options.motion ? Math.cos(ts / 190) : 0;
+    g.save();
+    rows.forEach(r => {
+      const py = y + (r - HIDDEN_ROWS) * cell;
+      g.fillStyle = 'rgba(255,205,83,0.12)';
+      g.fillRect(x, py, width, cell);
+      g.fillStyle = '#FFDF7F';
+      g.fillRect(x, py + cell - 1.5, width, 1.5);
+    });
+    g.strokeStyle = rows.length ? '#FFDE77' : shade(color, 0.52);
+    g.lineWidth = Math.max(1.4, cell * 0.078);
+    g.lineCap = 'round';
+    g.globalAlpha = dist ? 0.9 + 0.1 * pulse : 0.46 + 0.54 * lock;
+    const pad = g.lineWidth * 0.7;
+    g.beginPath();
+    cells.forEach(([r, c]) => {
+      const px = x + c * cell, py = y + (r - HIDDEN_ROWS) * cell;
+      const left = has(r, c - 1), right = has(r, c + 1);
+      const up = has(r - 1, c), down = has(r + 1, c);
+      const l = px + (left ? 0 : pad), t = py + (up ? 0 : pad);
+      const b = py + cell - (down ? 0 : pad), end = px + cell - (right ? 0 : pad);
+      if (!up) { g.moveTo(l, t); g.lineTo(end, t); }
+      if (!down) { g.moveTo(l, b); g.lineTo(end, b); }
+      if (!left) { g.moveTo(l, t); g.lineTo(l, b); }
+      if (!right) { g.moveTo(end, t); g.lineTo(end, b); }
+    });
+    g.stroke();
+    // 接地后沿底边收短的亮线表示剩余调整时间。
+    if (!dist) {
+      g.fillStyle = '#FFF6D2';
+      g.globalAlpha = 1;
+      cells.forEach(([r, c]) => {
+        if (!has(r + 1, c)) g.fillRect(x + (c + lock / 2) * cell, y + (r - HIDDEN_ROWS + 1) * cell - 3, cell * (1 - lock), 3);
+      });
+    }
+    g.restore();
+  },
+
+  _drawImpact(g, ts) {
+    const land = this._fx.landing;
+    const t = (ts - land.start) / (land.hard ? 210 : 125);
+    if (t >= 1) { this._fx.landing = null; return; }
+    const { x, y, cell } = this._rect;
+    g.save();
+    land.cells.forEach(([r, c], i) => {
+      if (r < HIDDEN_ROWS) return;
+      const px = x + c * cell, py = y + (r - HIDDEN_ROWS) * cell;
+      g.globalAlpha = 0.38 * (1 - t) * (1 - t);
+      g.fillStyle = '#FFF6CB';
+      g.fillRect(px + 1, py + 1, cell - 2, cell - 2);
+      if (!land.hard) return;
+      const cx = px + cell * (i % 2 ? 0.88 + t * 0.42 : 0.12 - t * 0.42);
+      const cy = py + cell * (0.8 - t * (1.2 + i * 0.24));
+      g.globalAlpha = 1 - t;
+      glow(g, cx, cy, cell * 0.44, '255,213,103', 0.45);
+      star(g, cx, cy, cell * 0.22 * (1 - t));
+    });
+    g.restore();
+  },
+
+  _drawInlay(g, target, clearing) {
+    const { x, y, width, cell, F } = this._rect;
+    const rows = clearing ? this._fx.clearRows : (target ? target.rows : []);
+    g.save();
+    for (let i = 0; i < VISIBLE_ROWS; i++) {
+      const active = rows.includes(i + HIDDEN_ROWS);
+      const cy = y + cell * (i + 0.5);
+      const len = active ? F * 0.76 : (i % 5 === 4 ? F * 0.56 : F * 0.25);
+      g.fillStyle = active ? '#FFF29E' : 'rgba(255,222,161,0.62)';
+      [x - F / 2, x + width + F / 2].forEach(cx => {
+        g.fillRect(cx - len / 2, cy - 0.8, len, active ? 3 : 1.4);
+        if (active) glow(g, cx, cy, F * 1.4, '255,191,61', 0.7);
+      });
+    }
+    g.restore();
   },
 
   // 4 行消除的金色冲击波:两道圆环从消行中心扩散
@@ -1634,10 +1887,10 @@ Page({
     ctx.globalAlpha = alpha;
     ctx.fillStyle = color;
     ctx.fillRect(x + inset, y + inset, inner, inner);
-    ctx.fillStyle = tint(color, 0.28);
+    ctx.fillStyle = shade(color, 0.28);
     ctx.fillRect(x + inset, y + inset, inner, bevel);
     ctx.fillRect(x + inset, y + inset, bevel, inner);
-    ctx.fillStyle = tint(color, -0.32);
+    ctx.fillStyle = shade(color, -0.32);
     ctx.fillRect(x + size - bevel - inset, y + inset, bevel, inner);
     ctx.fillRect(x + inset, y + size - bevel - inset, inner, bevel);
     ctx.strokeStyle = 'rgba(40, 20, 6, 0.45)';
@@ -1689,7 +1942,8 @@ Page({
     const W = this._nextW;
     const H = this._nextH;
     ctx.clearRect(0, 0, W, H);
-    drawPanel(ctx, W, H);
+    ctx.fillStyle = '#0B202B';
+    ctx.fillRect(0, 0, W, H);
 
     // 余光里要一眼分清"下一个":第一个独占上半截的亮框、方块最大;
     // 后两个在刻槽下面,小一号且变暗,大小和亮度差比位置更容易被余光捕捉
@@ -1727,7 +1981,7 @@ Page({
     const slotH = (H - firstH) / 2;
     const small = Math.max(5, Math.min(Math.round(big * 0.6), Math.floor(Math.min(W / 6, slotH / 3.4))));
     for (let i = 1; i < 3 && i < this._queue.length; i++) {
-      this._drawMini(ctx, this._queue[i], W / 2, firstH + slotH * (i - 0.5) + 2, small, i === 1 ? 0.6 : 0.4);
+      this._drawMini(ctx, this._queue[i], W / 2, firstH + slotH * (i - 0.5) + 2, small, i === 1 ? 0.92 : 0.76);
     }
   },
 
@@ -1735,38 +1989,33 @@ Page({
     const ctx = this._holdCtx;
     if (!ctx) return;
     ctx.clearRect(0, 0, this._holdW, this._holdH);
-    drawPanel(ctx, this._holdW, this._holdH);
+    ctx.fillStyle = '#0B202B';
+    ctx.fillRect(0, 0, this._holdW, this._holdH);
     if (!this._hold) {
-      ctx.fillStyle = 'rgba(255, 228, 185, 0.4)';
-      ctx.font = '11px monospace';
+      ctx.fillStyle = '#E5C08A';
+      ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('空', this._holdW / 2, this._holdH / 2);
+      ctx.fillText('点按存入', this._holdW / 2, this._holdH / 2);
       return;
     }
     const cell = Math.max(6, Math.floor(Math.min(this._holdW / 5.4, this._holdH / 3.6)));
     this._drawMini(ctx, this._hold, this._holdW / 2, this._holdH / 2, cell, this._holdUsed ? 0.4 : 1);
   },
 
-  // ── 按键 ────────────────────────────────────────────────
-  onLeft() {
-    if (this._state !== 'play') return;
-    this._shift(-1);
-    this._input.dir = -1;
+  // 消行时缓存下一块的意图，不缓存硬降，避免连点误落。
+  onMoveStart(e) {
+    if (this._state !== 'play' && this._state !== 'clearing') return;
+    const dir = Number(e.currentTarget.dataset.dir);
+    if (this._state === 'clearing') this._buffer.dir = dir;
+    else this._shift(dir);
+    this._input.dir = dir;
     this._input.das = 0;
     this._input.arr = 0;
   },
 
-  onRight() {
-    if (this._state !== 'play') return;
-    this._shift(1);
-    this._input.dir = 1;
-    this._input.das = 0;
-    this._input.arr = 0;
-  },
-
-  onMoveEnd() {
-    this._input.dir = 0;
+  onMoveEnd(e) {
+    if (this._input.dir === Number(e.currentTarget.dataset.dir)) this._input.dir = 0;
   },
 
   onDown() {
@@ -1782,84 +2031,74 @@ Page({
     this._input.soft = false;
   },
 
-  onRotCW() {
-    if (this._state !== 'play') return;
-    this._rotate(1);
-  },
+  onRotCW() { this._turn(1); },
+  onRotCCW() { this._turn(-1); },
 
-  onRotCCW() {
-    if (this._state !== 'play') return;
-    this._rotate(-1);
+  _turn(dir) {
+    if (this._state === 'clearing') this._buffer.rot = dir;
+    else if (this._state === 'play') this._rotate(dir);
   },
 
   onDrop() {
-    if (this._state !== 'play') return;
-    this._hardDrop();
+    if (this._state === 'play') this._hardDrop();
   },
 
-  // ── 棋盘手势 ────────────────────────────────────────────
-  // 轻点=顺旋;横拖=按格移动;下拖=软降;快速下滑=硬降;上滑=HOLD
   onBoardTouchStart(e) {
-    if (this._state !== 'play') return;
-    const t = e.touches[0];
+    if (this._state !== 'play' || this._touch) return;
+    const t = e.changedTouches[0];
     this._touch = {
-      x: t.clientX, y: t.clientY,
-      sx: t.clientX, sy: t.clientY,
-      time: Date.now(), moved: false,
+      id: t.identifier, x: t.clientX, y: t.clientY,
+      sx: t.clientX, sy: t.clientY, time: Date.now(), moved: false,
     };
   },
 
   onBoardTouchMove(e) {
     const bt = this._touch;
     if (!bt || this._state !== 'play') return;
-    const t = e.touches[0];
-    const cellPx = this._rect ? this._rect.cell : 24;
-
-    // 快速下滑候选交给 touchend 判定硬降,避免途中软降到底
-    const dt = Date.now() - bt.time;
-    if (dt < 250 && (t.clientY - bt.sy) > cellPx * 1.5 &&
-        Math.abs(t.clientX - bt.sx) < (t.clientY - bt.sy) * 0.6) {
-      return;
-    }
-
-    let dx = t.clientX - bt.x;
-    while (Math.abs(dx) >= cellPx) {
-      const dir = dx > 0 ? 1 : -1;
-      this._shift(dir);
-      bt.x += dir * cellPx;
+    const t = e.changedTouches.find(point => point.identifier === bt.id);
+    if (!t) return;
+    const cell = this._rect.cell;
+    const dx = t.clientX - bt.sx;
+    const dy = t.clientY - bt.sy;
+    // 垂直快划在松手时才决定，防止硬降中途被误算成几格软降。
+    if (Date.now() - bt.time < 220 && Math.abs(dx) < Math.abs(dy) * 0.6) return;
+    while (Math.abs(t.clientX - bt.x) >= cell * 0.72) {
+      const dir = t.clientX > bt.x ? 1 : -1;
       bt.moved = true;
-      dx = t.clientX - bt.x;
+      if (!this._shift(dir)) { bt.x = t.clientX; break; }
+      bt.x += dir * cell;
     }
-
-    let dy = t.clientY - bt.y;
-    while (dy >= cellPx) {
+    while (t.clientY - bt.y >= cell) {
       this._softStep();
-      bt.y += cellPx;
+      bt.y += cell;
       bt.moved = true;
-      dy = t.clientY - bt.y;
     }
+  },
+
+  onBoardTouchCancel() {
+    this._touch = null;
   },
 
   onBoardTouchEnd(e) {
     const bt = this._touch;
-    this._touch = null;
     if (!bt || this._state !== 'play') return;
-    const t = e.changedTouches[0];
-    const totalX = t.clientX - bt.sx;
-    const totalY = t.clientY - bt.sy;
+    const t = e.changedTouches.find(point => point.identifier === bt.id);
+    if (!t) return;
+    const dx = Math.abs(t.clientX - bt.sx);
+    const dy = t.clientY - bt.sy;
     const dt = Date.now() - bt.time;
-
-    if (dt < 250 && totalY > 50 && Math.abs(totalX) < totalY * 0.6) {
+    const threshold = Math.max(38, this._rect.cell * 1.9);
+    if (dt < 250 && dy > threshold && dx < dy * 0.6) {
       this.onDrop();
-      return;
-    }
-    if (totalY < -40 && Math.abs(totalX) < Math.abs(totalY)) {
+    } else if (dy < -threshold && dx < -dy * 0.75) {
       this.onHold();
-      return;
-    }
-    if (!bt.moved && dt < 300 && Math.abs(totalX) < 12 && Math.abs(totalY) < 12) {
+    } else if (!bt.moved && dt < 300 && dx < 10 && Math.abs(dy) < 10) {
       this._rotate(1);
+    } else {
+      this.onBoardTouchMove(e);
+      if (!bt.moved && dy >= this._rect.cell && dx < dy * 0.6) this._softStep();
     }
+    this._touch = null;
   },
 
   // ── 音频 ────────────────────────────────────────────────
@@ -1931,14 +2170,25 @@ Page({
   // 每 90ms 往前预排 0.35s 内的音符,循环整首乐谱;
   // 速率随等级微升(最多 +25%),越到后面越紧张。
   _playBgm() {
-    if (!this._wac || this.data.muted || this._bgmTimer) return;
+    if (!this._wac || !this._options.music || this._bgmTimer) return;
+    try {
+      this._musicBus = this._wac.createGain();
+      this._musicBus.gain.value = 0.6;
+      this._musicBus.connect(this._wac.destination);
+    } catch (e) { return; }
     this._bgmIdx = 0;
+    this._bgmRate = 0;
     this._bgmLoopStart = this._wac.currentTime + 0.1;
     this._bgmTimer = setInterval(() => this._scheduleBgm(), 90);
     this._scheduleBgm();
   },
 
   _pauseBgm() {
+    if (this._musicBus) {
+      this._musicBus.gain.value = 0;
+      try { this._musicBus.disconnect(); } catch (e) {}
+      this._musicBus = null;
+    }
     if (this._bgmTimer) {
       clearInterval(this._bgmTimer);
       this._bgmTimer = null;
@@ -1950,6 +2200,11 @@ Page({
     if (!wac) return;
     const horizon = wac.currentTime + 0.35;
     const rate = Math.min(1.25, 1 + ((this._level || 1) - 1) * 0.02);
+    // 变速时以当前拍为基准，避免突然补播前面的小节。
+    if (this._bgmRate && rate !== this._bgmRate) {
+      this._bgmLoopStart = wac.currentTime - (wac.currentTime - this._bgmLoopStart) * this._bgmRate / rate;
+    }
+    this._bgmRate = rate;
     let guard = 0;
     while (guard++ < 64) {
       const ev = BGM_SCORE.events[this._bgmIdx];
@@ -1980,7 +2235,7 @@ Page({
         const gain = wac.createGain();
         gain.gain.setValueAtTime(ev.v, at);
         src.connect(gain);
-        gain.connect(wac.destination);
+        gain.connect(this._musicBus);
         src.start(at);
         return;
       }
@@ -1992,7 +2247,7 @@ Page({
       gain.gain.setValueAtTime(ev.v, at);
       gain.gain.exponentialRampToValueAtTime(0.001, at + d);
       osc.connect(gain);
-      gain.connect(wac.destination);
+      gain.connect(this._musicBus);
       osc.start(at);
       osc.stop(at + d);
     } catch (e) {
@@ -2001,7 +2256,7 @@ Page({
   },
 
   _playSfx(name) {
-    if (!this._audio || this.data.muted) return;
+    if (!this._audio || !this._options.sound) return;
     const ctx = this._audio[name];
     if (!ctx) return;
     try { ctx.stop(); ctx.play(); } catch (e) {}
@@ -2010,7 +2265,7 @@ Page({
   // 木头音效:优先 WebAudio buffer(rate 变调,±2% 随机,听起来不机械),
   // 没有就退回 mp3(只有落定 / 硬降 / 消行有兜底)
   _sfx(name, rate, vol, delay) {
-    if (this.data.muted) return;
+    if (!this._options.sound) return;
     const buf = this._sfxBuf && this._sfxBuf[name];
     if (buf && this._wac) {
       try {
@@ -2057,7 +2312,11 @@ Page({
     if (tspin) this._sfx('whoosh');
     if (n <= 0) return;
     const rate = 1 + Math.min(Math.max(combo, 0), 8) * 0.03;
-    this._sfx(`clear${Math.min(4, n)}`, rate, 1, 0.02);
+    this._sfx(`clear${Math.min(4, n)}`, rate, 0.9, 0.02);
+    if (combo > 0 || n >= 2) {
+      const offset = Math.min(2, Math.max(0, combo));
+      this._playChord(CHIME_MAJOR.slice(offset, offset + Math.max(2, n)), 0.045, 0.09, 0.48);
+    }
   },
 
   _osc(type, freq, at, dur, vol) {
@@ -2070,7 +2329,7 @@ Page({
     gain.gain.exponentialRampToValueAtTime(vol, at + 0.005);
     gain.gain.exponentialRampToValueAtTime(0.001, at + dur);
     osc.connect(gain);
-    gain.connect(wac.destination);
+    gain.connect(this._sfxBus());
     osc.start(at);
     osc.stop(at + dur + 0.02);
   },
@@ -2078,7 +2337,7 @@ Page({
   // 和弦余音(全清奖励)
   _playChord(freqs, gap, vol, dur, at) {
     const wac = this._wac;
-    if (!wac || this.data.muted) return;
+    if (!wac || !this._options.sound) return;
     try {
       const t0 = at || wac.currentTime + 0.01;
       freqs.forEach((f, i) => {

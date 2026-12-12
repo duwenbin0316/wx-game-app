@@ -1,7 +1,7 @@
 {
   "navigationBarTitleText": "俄罗斯方块",
-  "navigationBarBackgroundColor": "#3A200E",
+  "navigationBarBackgroundColor": "#0E222C",
   "navigationBarTextStyle": "white",
-  "backgroundColor": "#3A200E",
+  "backgroundColor": "#0E222C",
   "disableScroll": true
 }

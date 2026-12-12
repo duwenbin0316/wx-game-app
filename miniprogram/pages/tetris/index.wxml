@@ -1,165 +1,145 @@
-<view class="wood-page">
-  <!-- 顶部信息栏 -->
-  <view class="wood-header">
-    <view class="header-left">
-      <text class="header-lv-label">LV.</text><text class="header-lv-num head-gold">{{level}}</text>
+<template name="preferences">
+  <view class="preferences">
+    <view wx:for="{{options}}" wx:key="id" class="preference {{item.on ? 'is-on' : ''}}"
+          data-id="{{item.id}}" catchtap="onOption" hover-class="pressed" hover-start-time="0">
+      <view class="lamp"></view>{{item.label}}
     </view>
-    <view class="header-center">
-      <view class="wood-knob" catchtouchstart="onPause" wx:if="{{gameState === 'playing'}}">
-        <view class="pause-bar"></view>
-        <view class="pause-bar"></view>
+  </view>
+</template>
+
+<view class="wood-page arcade">
+  <view class="dashboard">
+    <view class="display">
+      <text class="caption">{{hudLabel}}</text>
+      <text class="readout">{{hudValue}}</text>
+    </view>
+    <view class="progress">
+      <view class="progress-title">
+        <text>{{modeName}}</text>
+        <text class="level">{{progressLabel}}</text>
       </view>
-      <view class="wood-knob wood-knob-disabled" wx:else></view>
-      <view class="wood-knob" catchtouchstart="onToggleMute">
-        <text class="mute-icon">{{muted ? '🔇' : '🔊'}}</text>
+      <view class="meter {{urgent ? 'urgent' : ''}}">
+        <view wx:for="{{ticks}}" wx:key="*this" class="tick {{item <= progress ? 'lit' : ''}}"></view>
       </view>
     </view>
-    <view class="header-right">
-      <text class="head-label">{{hudLabel}}</text>
-      <text class="head-value">{{hudValue}}</text>
+    <view class="pause-key" catchtap="onPause" hover-class="pressed" hover-start-time="0" aria-label="暂停和设置">
+      <view class="pause-bar"></view><view class="pause-bar"></view>
     </view>
   </view>
 
-  <!-- 棋盘 + 侧栏 -->
   <view class="main-area">
-    <view class="board-wrap"
-          bindtouchstart="onBoardTouchStart"
-          bindtouchmove="onBoardTouchMove"
-          bindtouchend="onBoardTouchEnd">
+    <view class="board-wrap" bindtouchstart="onBoardTouchStart" catchtouchmove="onBoardTouchMove"
+          bindtouchend="onBoardTouchEnd" bindtouchcancel="onBoardTouchCancel">
       <canvas id="tetris-canvas" type="2d" class="board-canvas"></canvas>
     </view>
-
     <view class="side-panel">
-      <view class="side-section" catchtouchend="onHold">
-        <text class="wood-label">HOLD</text>
+      <view class="slot hold-slot" catchtap="onHold" hover-class="pressed" hover-start-time="0">
+        <view class="slot-label">{{holdUsed ? '已暂存' : '暂存'}}</view>
         <canvas id="hold-canvas" type="2d" class="hold-canvas"></canvas>
       </view>
-
-      <view class="side-section">
-        <text class="wood-label">NEXT</text>
+      <view class="slot next-slot">
+        <view class="slot-label">接下来</view>
         <canvas id="next-canvas" type="2d" class="next-canvas"></canvas>
       </view>
-
-      <view class="wood-plate stats">
-        <text class="mode-tag">{{modeName}}</text>
-        <view class="stat-row">
-          <text class="plate-label">{{stat1Label}}</text>
-          <text class="plate-value">{{stat1Value}}</text>
-        </view>
-        <view class="stat-row">
-          <text class="plate-label">{{stat2Label}}</text>
-          <text class="plate-value">{{stat2Value}}</text>
-        </view>
+      <view class="stats">
+        <text class="caption">{{stat1Label}}</text>
+        <text class="stat-value {{urgent ? 'warning' : ''}}">{{stat1Value}}</text>
+        <view class="stat-rule"></view>
+        <text class="caption">{{stat2Label}}</text>
+        <text class="stat-value best">{{stat2Value}}</text>
+      </view>
+      <view class="chain {{combo > 1 ? 'chain-hot' : ''}}">
+        <text>{{combo > 1 ? '连击 ×' + combo : '已落 ' + pieces + ' 块'}}</text>
       </view>
     </view>
   </view>
 
-  <!-- 操作区:左移动/软降,右旋转/硬降。
-       非游戏中只隐藏不移除:移除会让棋盘区变高,画布被拉伸 -->
-  <view class="wood-console controls {{gameState === 'playing' ? '' : 'controls-hidden'}}" catchtouchend="noop">
-    <view class="ctrl-cluster">
-      <view class="ctrl-row">
-        <view class="wood-key cbtn" catchtouchstart="onLeft" catchtouchend="onMoveEnd" catchtouchcancel="onMoveEnd">
+  <view class="controls" catchtouchmove="noop">
+    <view class="cluster">
+      <view class="key-row">
+        <view class="key" data-dir="-1" catchtouchstart="onMoveStart" catchtouchend="onMoveEnd" catchtouchcancel="onMoveEnd" hover-class="pressed" hover-start-time="0" hover-stay-time="50" aria-label="左移">
           <view class="arr arr-left"></view>
         </view>
-        <view class="wood-key cbtn" catchtouchstart="onRight" catchtouchend="onMoveEnd" catchtouchcancel="onMoveEnd">
+        <view class="key" data-dir="1" catchtouchstart="onMoveStart" catchtouchend="onMoveEnd" catchtouchcancel="onMoveEnd" hover-class="pressed" hover-start-time="0" hover-stay-time="50" aria-label="右移">
           <view class="arr arr-right"></view>
         </view>
       </view>
-      <view class="ctrl-row">
-        <view class="wood-key cbtn cbtn-wide" catchtouchstart="onDown" catchtouchend="onDownEnd" catchtouchcancel="onDownEnd">
-          <view class="arr arr-down"></view>
-          <text class="wood-key-text">软降</text>
-        </view>
+      <view class="key wide soft" catchtouchstart="onDown" catchtouchend="onDownEnd" catchtouchcancel="onDownEnd" hover-class="pressed" hover-start-time="0" hover-stay-time="50">
+        <view class="chevrons"><view></view><view></view></view>软降
       </view>
     </view>
-
-    <view class="ctrl-cluster">
-      <view class="ctrl-row">
-        <view class="wood-key cbtn" catchtouchstart="onRotCCW">
-          <text class="rot-glyph">⟲</text>
+    <view class="cluster">
+      <view class="key-row">
+        <view class="key" catchtouchstart="onRotCCW" hover-class="pressed" hover-start-time="0" hover-stay-time="50" aria-label="逆时针旋转">
+          <view class="rotate-icon reverse"></view>
         </view>
-        <view class="wood-key cbtn" catchtouchstart="onRotCW">
-          <text class="rot-glyph rot-main">⟳</text>
+        <view class="key" catchtouchstart="onRotCW" hover-class="pressed" hover-start-time="0" hover-stay-time="50" aria-label="顺时针旋转">
+          <view class="rotate-icon"></view>
         </view>
       </view>
-      <view class="ctrl-row">
-        <view class="wood-key wood-key-red cbtn cbtn-wide" catchtouchstart="onDrop">
-          <view class="drop-glyph">
-            <view class="arr arr-down drop-arr"></view>
-            <view class="drop-bar"></view>
-          </view>
-          <text class="wood-key-text wood-key-text-light">硬降</text>
-        </view>
+      <view class="key wide drop" catchtouchstart="onDrop" hover-class="pressed" hover-start-time="0" hover-stay-time="50">
+        <view class="drop-icon"><view class="arr arr-down"></view></view>硬降
       </view>
     </view>
   </view>
 
-  <!-- 选模式 -->
-  <view class="overlay overlay-soft" wx:if="{{gameState === 'menu'}}">
-    <view class="plaque mode-plaque">
-      <view class="nail nail-tl"></view>
-      <view class="nail nail-tr"></view>
-      <view class="nail nail-bl"></view>
-      <view class="nail nail-br"></view>
-      <view class="plaque-head">
-        <text class="plaque-title">选择玩法</text>
+  <!-- 常驻画布，切换状态时保留节点和像素尺寸。 -->
+  <view class="lobby {{gameState === 'menu' ? '' : 'offstage'}}">
+    <view class="landscape">
+      <canvas id="night" type="2d" class="board-canvas"></canvas>
+      <view class="wordmark">
+        <text class="game-title">俄罗斯方块</text>
+        <view class="ornament"><view></view>✦<view></view></view>
       </view>
-      <view class="plaque-body mode-body">
-        <view
-          wx:for="{{modeList}}"
-          wx:key="id"
-          class="mode-card {{item.current ? 'mode-current' : ''}}"
-          data-mode="{{item.id}}"
-          catchtap="onPickMode"
-        >
+    </view>
+    <view class="cabinet">
+      <view class="brass"></view>
+      <view class="mode-list">
+        <view wx:for="{{modeList}}" wx:key="id" class="mode-key {{item.current ? 'chosen' : ''}}"
+              data-mode="{{item.id}}" catchtap="onPickMode" hover-class="pressed" hover-start-time="0">
+          <view class="emblem emblem-{{item.id}}">
+            <view class="tile a"></view><view class="tile b"></view>
+            <view class="tile c"></view><view class="tile d"></view>
+          </view>
           <view class="mode-main">
             <text class="mode-name">{{item.name}}</text>
             <text class="mode-desc">{{item.desc}}</text>
           </view>
-          <text class="mode-best">{{item.best}}</text>
+          <view class="record" wx:if="{{item.best}}">{{item.best}}</view>
+          <view class="play-triangle"></view>
         </view>
       </view>
+      <template is="preferences" data="{{options: options}}" />
+      <view class="howto" catchtap="onHelp" hover-class="pressed">操作说明</view>
     </view>
   </view>
 
-  <!-- 暂停 -->
-  <view class="overlay" wx:if="{{gameState === 'paused'}}">
-    <view class="plaque">
-      <view class="nail nail-tl"></view>
-      <view class="nail nail-tr"></view>
-      <view class="nail nail-bl"></view>
-      <view class="nail nail-br"></view>
+  <view class="overlay" wx:if="{{gameState === 'paused' || gameState === 'over' || help}}">
+    <view class="plaque panel">
+      <view class="nail nail-tl"></view><view class="nail nail-tr"></view>
+      <view class="nail nail-bl"></view><view class="nail nail-br"></view>
       <view class="plaque-head">
-        <text class="plaque-title">暂停</text>
+        <text class="plaque-title">{{help ? '操作说明' : (gameState === 'paused' ? '已暂停' : result.title)}}</text>
       </view>
-      <view class="plaque-body">
-        <text class="score-label">{{modeName}} · {{hudLabel === 'TIME' ? '用时' : '当前得分'}}</text>
+      <view class="plaque-body" wx:if="{{help}}">
+        <view class="guide" wx:for="{{guide}}" wx:key="action">
+          <text class="guide-action">{{item.action}}</text><text>{{item.effect}}</text>
+        </view>
+        <view class="btn-col btn-col-gap"><view class="wbtn wbtn-primary" catchtap="onHelp">知道了</view></view>
+      </view>
+      <view class="plaque-body" wx:elif="{{gameState === 'paused'}}">
+        <text class="score-label">{{modeName}} · {{hudLabel}}</text>
         <text class="score-num">{{hudValue}}</text>
-        <view class="btn-col btn-col-gap">
-          <view class="wbtn wbtn-primary" catchtouchstart="onResume">继续游戏</view>
-          <view class="wbtn" catchtouchstart="onRestart">重新开始</view>
-          <view class="wbtn" catchtouchstart="onChangeMode">换个玩法</view>
+        <template is="preferences" data="{{options: options}}" />
+        <view class="btn-col">
+          <view class="wbtn wbtn-primary" catchtap="onResume">继续游戏</view>
+          <view class="wbtn" catchtap="onRestart">重新开始</view>
+          <view class="wbtn" catchtap="onChangeMode">换个玩法</view>
         </view>
+        <view class="howto" catchtap="onHelp" hover-class="pressed">操作说明</view>
       </view>
-    </view>
-  </view>
-
-  <!-- 结束 -->
-  <view class="overlay" wx:if="{{gameState === 'over' && !!result}}">
-    <view class="plaque">
-      <view class="nail nail-tl"></view>
-      <view class="nail nail-tr"></view>
-      <view class="nail nail-bl"></view>
-      <view class="nail nail-br"></view>
-      <view class="plaque-head">
-        <text class="plaque-title">{{result.title}}</text>
-      </view>
-      <view class="plaque-body">
-        <view class="newbest-badge" wx:if="{{isNewBest}}">
-          <text class="newbest-text">新纪录</text>
-        </view>
-        <text class="score-label" wx:else>{{modeName}} · {{result.mainLabel}}</text>
+      <view class="plaque-body" wx:elif="{{result}}">
+        <text class="score-label">{{modeName}} · {{isNewBest ? '新纪录' : result.mainLabel}}</text>
         <text class="score-num">{{result.main}}</text>
         <view class="stat-grid">
           <view class="stat-cell" wx:for="{{result.cells}}" wx:key="label">
@@ -167,9 +147,10 @@
             <text class="cell-value">{{item.value}}</text>
           </view>
         </view>
+        <view class="summary">落下 {{pieces}} 块　·　最高连击 {{maxChain}}　·　四消 {{quads}} 次</view>
         <view class="btn-col">
-          <view class="wbtn wbtn-primary" catchtouchstart="onRestart">再来一局</view>
-          <view class="wbtn" catchtouchstart="onChangeMode">换个玩法</view>
+          <view class="wbtn wbtn-primary" catchtap="onRestart">再来一局</view>
+          <view class="wbtn" catchtap="onChangeMode">换个玩法</view>
           <button class="wbtn wbtn-share" open-type="share">分享战绩</button>
         </view>
       </view>
