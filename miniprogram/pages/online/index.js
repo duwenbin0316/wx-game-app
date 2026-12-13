@@ -1,6 +1,4 @@
-﻿const { paintScene } = require('../../utils/gomoku-scene');
-
-const LEVELS = [
+﻿const LEVELS = [
   { id: 'easy', name: '简单', detail: '轻松练手', stones: ['black'] },
   { id: 'medium', name: '普通', detail: '攻守兼备', stones: ['black', 'white'] },
   { id: 'hard', name: '困难', detail: '深度计算', stones: ['black', 'white', 'slate'] }
@@ -15,14 +13,6 @@ Page({
     roomNameInput: '',
     levels: LEVELS,
     roomError: false
-  },
-
-  onReady() {
-    paintScene(this, true);
-  },
-
-  onResize() {
-    wx.nextTick(() => paintScene(this, true));
   },
 
   onStartDual() {
@@ -156,7 +146,10 @@ Page({
   },
 
   async createRoom(roomName) {
-    if (!await this.ensureUserInfo()) return;
+    if (!await this.ensureUserInfo()) {
+      this.setData({ showRoomNameModal: true });
+      return;
+    }
 
     try {
       wx.showLoading({ title: '创建房间中...' });
@@ -210,12 +203,8 @@ Page({
 
   async onConfirmRoomName() {
     const roomName = (this.data.roomNameInput || '').trim();
-    if (!roomName) {
-      wx.showToast({ title: '请输入房间名', icon: 'none' });
-      return;
-    }
     this.setData({ showRoomNameModal: false });
-    await this.createRoom(roomName);
+    await this.createRoom(roomName || '好友对局');
   },
 
   onModalTap() {

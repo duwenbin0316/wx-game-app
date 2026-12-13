@@ -1,7 +1,6 @@
 ﻿// 棋盘用 Canvas 绘制(utils/gomoku-board.js),人机对战用 utils/gomoku-ai.js
 const { BoardRenderer, LETTERS } = require('../../utils/gomoku-board');
 const { chooseMove, explainMove } = require('../../utils/gomoku-ai');
-const { paintScene } = require('../../utils/gomoku-scene');
 
 function compactLayout() {
   const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
@@ -54,7 +53,7 @@ Page({
     resultTitle: '',
     resultSub: '',
     // 落子确认 / 手数显示(本地偏好)
-    confirmMode: true,
+    confirmMode: false,
     showNumbers: false,
     ghostTip: '',
     ghostLabel: '',        // 有预落子时的坐标(如 'H8'),显示大号"落子"按钮
@@ -114,6 +113,7 @@ Page({
         this.initOnlineGame();
       });
     } else {
+      wx.setNavigationBarTitle({ title: ai === '1' ? '人机对战 · ' + (DIFF_LABELS[difficulty] || '普通') : '同屏双人' });
       this.setData({
         isAiMode: ai === '1',
         aiDifficulty: DIFF_LABELS[difficulty] ? difficulty : 'medium'
@@ -133,7 +133,6 @@ Page({
   },
 
   _mountBoard() {
-    paintScene(this, false);
     wx.createSelectorQuery().in(this)
       .select('#board-canvas')
       .fields({ node: true, size: true, rect: true })
@@ -229,14 +228,13 @@ Page({
     const boardSize = this.data.boardSize;
     const board = Array(boardSize).fill(null).map(() => Array(boardSize).fill(''));
     const isAiMode = this.data.isAiMode;
-    const aiLabel = DIFF_LABELS[this.data.aiDifficulty] || '普通';
     this.setData({
       board,
       currentPlayer: 'black',
       winner: null,
       canPlay: true,
       blackName: isAiMode ? '玩家' : '玩家1',
-      whiteName: isAiMode ? `电脑(${aiLabel})` : '玩家2',
+      whiteName: isAiMode ? '电脑' : '玩家2',
       moveHistory: [],
       canUndo: false,
       myUndoCount: 0,
@@ -547,7 +545,7 @@ Page({
     let prefs = {};
     try { prefs = wx.getStorageSync(PREF_KEY) || {}; } catch (e) {}
     this.setData({
-      confirmMode: prefs.confirm !== false,
+      confirmMode: prefs.confirm === true,
       showNumbers: !!prefs.numbers,
       sound: prefs.sound !== false,
       haptic: prefs.haptic !== false
@@ -612,6 +610,10 @@ Page({
 
   onUseHint() {
     if (!this._hint || !this._canAim()) return;
+    if (!this.data.confirmMode) {
+      this.onCellTap(this._hint.r, this._hint.c);
+      return;
+    }
     this._ghost = { ...this._hint, color: this.data.currentPlayer };
     this._hint = null;
     this.setData({ ghostTip: '' });

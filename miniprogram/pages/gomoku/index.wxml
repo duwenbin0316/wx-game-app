@@ -1,28 +1,22 @@
-<view class="paper table {{compact ? 'compact' : ''}}">
-  <canvas type="2d" id="landscape" class="scenery"></canvas>
-  <view class="fog"></view>
-  <view class="topbar">
-    <view class="mode"><view class="stamp"></view>{{mode === 'online' ? (myColor ? (myColor === 'black' ? '联机 · 执黑' : '联机 · 执白') : '联机对弈') : (isAiMode ? '人机对弈' : '同屏双人')}}</view>
-    <view class="settings" bindtap="onSettings" hover-class="pressed">对局设置<view class="dots"></view></view>
-  </view>
+<view class="table {{compact ? 'compact' : ''}}">
   <view class="players">
     <view class="seat {{activeSide === 'black' ? 'active' : ''}}">
       <view class="portrait">
         <image class="avatar" src="/images/shinnosuke.png" mode="aspectFit"/>
         <view class="pearl"></view>
       </view>
-      <text class="nickname">{{blackName}}</text>
+      <text class="nickname">{{mode === 'online' && myColor === 'black' ? '我' : blackName}}</text>
     </view>
     <view class="center">
-      <text class="ink-font turn">{{turnText}}</text>
+      <text class="turn">{{turnText}}</text>
       <text class="step">{{reviewMode ? reviewStep + ' / ' + reviewTotal + ' 手' : (winner || showResult ? '共 ' + moveCount + ' 手' : '第 ' + (moveCount + 1) + ' 手')}}</text>
     </view>
-    <view class="seat {{activeSide === 'white' ? 'active' : ''}}">
+    <view class="seat right {{activeSide === 'white' ? 'active' : ''}}">
       <view class="portrait">
         <image class="avatar" src="/images/boo.png" mode="aspectFit"/>
         <view class="pearl white"></view>
       </view>
-      <text class="nickname">{{whiteName}}</text>
+      <text class="nickname">{{mode === 'online' && myColor === 'white' ? '我' : whiteName}}</text>
     </view>
   </view>
 
@@ -40,7 +34,7 @@
       <view class="bar review-progress">
         <text class="notation">{{lastNotation || '开局'}}</text>
         <slider class="timeline" min="0" max="{{reviewTotal}}" step="1" value="{{reviewStep}}"
-                block-size="20" activeColor="#226456" backgroundColor="#d7c9ac" block-color="#225c4e" bindchange="onSeek"/>
+                block-size="20" activeColor="#b44732" backgroundColor="#d7c9ac" block-color="#b44732" bindchange="onSeek"/>
         <view class="plain exit" bindtap="onReviewExit" hover-class="pressed">退出</view>
       </view>
       <view class="actions keys">
@@ -53,7 +47,7 @@
     </block>
     <block wx:elif="{{showResult}}">
       <view class="bar result">
-        <text class="ink-font verdict">{{resultTitle}}</text>
+        <text class="verdict">{{resultTitle}}</text>
         <text class="sub">{{resultSub}}</text>
       </view>
       <view class="actions keys">
@@ -64,43 +58,51 @@
     </block>
     <block wx:else>
       <view class="bar" wx:if="{{status === 'waiting'}}">
-        <text class="sub">好友加入后自动开局</text>
-        <button class="action invite" open-type="share">邀请好友</button>
+        <view class="plain" bindtap="onLeaveRoom">离开</view>
+        <button class="action" open-type="share">邀请好友</button>
       </view>
-      <view class="bar" wx:elif="{{ghostLabel}}">
-        <view class="plain cancel" bindtap="onGhostCancel" hover-class="pressed">取消</view>
-        <view class="action confirm" bindtap="onGhostConfirm" hover-class="pressed">
-          <view class="pearl {{currentPlayer}}"></view>落子　{{ghostLabel}}
+      <block wx:else>
+        <view class="bar selection" wx:if="{{ghostLabel}}">
+          <view class="plain" bindtap="onGhostCancel" hover-class="pressed">取消</view>
+          <view class="action" bindtap="onGhostConfirm" hover-class="pressed">落子 {{ghostLabel}}</view>
         </view>
-      </view>
-      <view class="bar" wx:elif="{{ghostTip}}">
-        <text class="advice">{{ghostTip}}</text>
-        <view class="choice use-hint" bindtap="onUseHint" hover-class="pressed">选中</view>
-      </view>
-      <view class="bar" wx:else>
-        <text class="sub">{{lastNotation ? '上一手　' + lastNotation : (confirmMode ? '轻点选位，长按放大' : '长按瞄准，松手落子')}}</text>
-        <view class="quick" bindtap="onToggleConfirm" hover-class="pressed">
-          落子确认<view class="track {{confirmMode ? 'enabled' : ''}}"><view></view></view>
+        <view class="bar" wx:elif="{{ghostTip}}">
+          <text class="advice">{{ghostTip}}</text>
+          <view class="action" bindtap="onUseHint" hover-class="pressed">{{confirmMode ? '选中' : '落子'}}</view>
         </view>
-      </view>
-      <view class="actions keys">
-        <view class="choice {{canUndo && !winner ? '' : 'dim'}}" bindtap="onUndo" hover-class="pressed">悔棋<text class="badge" wx:if="{{mode === 'online'}}">{{undoLeft}}</text></view>
-        <view wx:if="{{mode === 'online'}}" class="choice" bindtap="onLeaveRoom" hover-class="pressed">离开</view>
-        <view wx:else class="choice {{hintLeft && !winner && (!isAiMode || currentPlayer === 'black') ? '' : 'dim'}}" bindtap="onHint" hover-class="pressed">提示<text class="badge">{{hintLeft}}</text></view>
-        <view class="{{showNumbers ? 'action' : 'choice'}}" bindtap="onToggleNumbers" hover-class="pressed">手数</view>
-        <view wx:if="{{mode !== 'online' || myColor}}" class="choice red" bindtap="onRestart" hover-class="pressed">重开</view>
-      </view>
+        <view class="bar note" wx:else>
+          {{lastNotation ? '上一手 · ' + lastNotation : (confirmMode ? '轻点选位，再点确认' : '轻点落子，长按瞄准')}}
+        </view>
+        <view class="tools">
+          <view class="tool {{canUndo && !winner ? '' : 'dim'}}" bindtap="onUndo" hover-class="pressed">
+            <view class="glyph undo"></view>
+            <text>悔棋{{mode === 'online' ? ' ' + undoLeft : ''}}</text>
+          </view>
+          <view wx:if="{{mode === 'online'}}" class="tool" bindtap="onLeaveRoom" hover-class="pressed">
+            <view class="glyph leave"></view><text>离开</text>
+          </view>
+          <view wx:else class="tool {{hintLeft && !winner && (!isAiMode || currentPlayer === 'black') ? '' : 'dim'}}" bindtap="onHint" hover-class="pressed">
+            <view class="glyph hint"></view><text>提示 {{hintLeft}}</text>
+          </view>
+          <view wx:if="{{mode !== 'online' || myColor}}" class="tool" bindtap="onRestart" hover-class="pressed">
+            <view class="glyph restart"></view><text>重开</text>
+          </view>
+          <view class="tool" bindtap="onSettings" hover-class="pressed">
+            <view class="glyph sliders"></view><text>设置</text>
+          </view>
+        </view>
+      </block>
     </block>
   </view>
   <view class="flip-banner" wx:if="{{isFlipping}}">(╯°□°)╯︵ ┻━┻</view>
   <view class="scrim" wx:if="{{settingsOpen}}" bindtap="onSettings" catchtouchmove="noop">
     <view class="sheet" catchtap="noop">
-      <view class="sheet-title ink-font">对局设置</view>
+      <view class="sheet-title">对局设置</view>
       <view class="setting" bindtap="onToggleConfirm">落子前确认<view class="track {{confirmMode ? 'enabled' : ''}}"><view></view></view></view>
       <view class="setting" bindtap="onToggleNumbers">显示手数<view class="track {{showNumbers ? 'enabled' : ''}}"><view></view></view></view>
       <view class="setting" bindtap="onPreference" data-key="sound">音效<view class="track {{sound ? 'enabled' : ''}}"><view></view></view></view>
       <view class="setting" bindtap="onPreference" data-key="haptic">触感反馈<view class="track {{haptic ? 'enabled' : ''}}"><view></view></view></view>
-      <view class="help">长按放大，拖出棋盘可取消。红点标记上一手。横、竖、斜向连成五子或以上即胜。</view>
+      <view class="help">长按放大，拖出棋盘取消。红点是上一手。</view>
       <view class="actions">
         <view wx:if="{{!winner && !reviewMode && !showResult && status !== 'waiting' && (mode !== 'online' || myColor)}}" class="choice red" bindtap="onFlipTable" hover-class="pressed">掀桌</view>
         <view class="action" bindtap="onSettings" hover-class="pressed">完成</view>

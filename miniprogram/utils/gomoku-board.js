@@ -7,15 +7,15 @@
 //   瞄准(aim):手指按住拖动时,目标交叉点十字引导线 + 半透明棋子 +
 //               手指上方的放大镜(2 倍),手指不会挡住落点
 //   预落子(ghost):半透明棋子 + 所在行列高亮(落子确认模式)
-//   提示:绿色脉冲圈
+//   提示:朱红脉冲圈
 // 页面只需 setState(...);点击坐标用 hitTest 换成行列。
 const { woodFill, rng } = require('./wood-art.js');
 
 const N = 15;
 const LETTERS = 'ABCDEFGHJKLMNOP';   // 惯例跳过 I,避免和 1 混淆
 const STARS = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
-const BOARD_WOOD = '#E3B574';
-const INK = 'rgba(62, 35, 12, 0.81)';
+const BOARD_WOOD = '#ECC997';
+const INK = 'rgba(62, 35, 12, 0.71)';
 const DROP_MS = 145;      // 落子下落时长
 const RIPPLE_MS = 460;    // 落定涟漪时长
 const LOUPE_ZOOM = 2;
@@ -146,7 +146,7 @@ class BoardRenderer {
 
   // 棋盘:榧木直纹 + 四边倒角 + 墨线 + 星位 + 刻字坐标
   _paintBoard(g, S) {
-    woodFill(g, 0, 0, S, S, BOARD_WOOD, rng(1507), { vertical: true, lines: 70, lineWidth: 0.55, knot: 0, contrast: 0.38 });
+    woodFill(g, 0, 0, S, S, BOARD_WOOD, rng(1507), { vertical: true, lines: 48, lineWidth: 0.5, knot: 0, contrast: 0.27 });
     // 榧木细管纹，固定种子让放大镜和原盘纹理吻合。
     const random = rng(643);
     for (let i = 0; i < 1200; i++) {
@@ -156,7 +156,7 @@ class BoardRenderer {
     const light = g.createLinearGradient(0, 0, S, S);
     light.addColorStop(0, 'rgba(255, 246, 225, 0.22)');
     light.addColorStop(0.55, 'rgba(255, 246, 225, 0)');
-    light.addColorStop(1, 'rgba(90, 45, 10, 0.18)');
+    light.addColorStop(1, 'rgba(90, 45, 10, 0.10)');
     g.fillStyle = light;
     g.fillRect(0, 0, S, S);
     // 倒角:左上一道亮边、右下一道暗边
@@ -168,27 +168,6 @@ class BoardRenderer {
     g.fillRect(0, S - e, S, e);
     g.fillRect(S - e, 0, e, S);
 
-    // 四角各一道回纹。
-    for (let i = 0; i < 4; i++) {
-      g.save();
-      g.translate(S / 2, S / 2);
-      g.rotate(i * Math.PI / 2);
-      g.translate(-S / 2, -S / 2);
-      const u = this.margin / 7;
-      g.strokeStyle = 'rgba(107,57,17,.66)';
-      g.lineWidth = Math.max(1, u * 0.37);
-      g.beginPath();
-      g.moveTo(1.45 * u, S / 2);
-      g.lineTo(1.45 * u, 1.45 * u);
-      g.lineTo(4.3 * u, 1.45 * u);
-      g.lineTo(4.3 * u, 4.3 * u);
-      g.lineTo(2.8 * u, 4.3 * u);
-      g.lineTo(2.8 * u, 2.8 * u);
-      g.moveTo(4.3 * u, 1.45 * u);
-      g.lineTo(S / 2, 1.45 * u);
-      g.stroke();
-      g.restore();
-    }
     // 墨线:内线细、外框粗
     const lo = this.pos(0);
     const hi = this.pos(N - 1);
@@ -439,12 +418,12 @@ class BoardRenderer {
     const y = this.pos(hint.r);
     const age = now - this.hintAt;
     const t = age < 2300 ? (age % 800) / 800 : 0.24;
-    ctx.strokeStyle = `rgba(15, 106, 83, ${0.9 - t * 0.7})`;
+    ctx.strokeStyle = `rgba(180, 55, 26, ${0.9 - t * 0.7})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(x, y, this.radius * (0.7 + t * 0.7), 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(15, 106, 83, 0.85)';
+    ctx.fillStyle = 'rgba(180, 55, 26, 0.85)';
     ctx.beginPath();
     ctx.arc(x, y, this.radius * 0.3, 0, Math.PI * 2);
     ctx.fill();
@@ -462,7 +441,7 @@ class BoardRenderer {
     const span = this.gap * 0.82;
     ctx.fillRect(lo, y - span / 2, hi - lo, span);
     ctx.fillRect(x - span / 2, lo, span, hi - lo);
-    ctx.strokeStyle = occupied ? '#B83D28' : '#256453';
+    ctx.strokeStyle = occupied ? '#B83D28' : '#994123';
     ctx.lineWidth = strong ? 2 : 1.5;
     ctx.beginPath();
     ctx.moveTo(lo, y); ctx.lineTo(hi, y);
@@ -475,7 +454,7 @@ class BoardRenderer {
     ctx.font = 'bold ' + Math.round(this.margin * 0.46) + 'px sans-serif';
     [m, this.size - m].forEach(edge => {
       [[x, edge, LETTERS[g.c]], [edge, y, String(N - g.r)]].forEach(([px, py, text]) => {
-        ctx.fillStyle = occupied ? '#A33429' : '#1A554A';
+        ctx.fillStyle = occupied ? '#A33429' : '#553A2E';
         ctx.beginPath();
         ctx.arc(px, py, this.margin * 0.39, 0, Math.PI * 2);
         ctx.fill();
@@ -492,7 +471,7 @@ class BoardRenderer {
     const y = this.pos(g.r);
     this._stone(ctx, x, y, g.color, 1, aiming ? 0.7 : 0.6);
     ctx.save();
-    ctx.strokeStyle = aiming ? '#FFF5A8' : '#195849';
+    ctx.strokeStyle = aiming ? '#FFF5A8' : '#A83922';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(x, y, this.radius + 2.5, 0, Math.PI * 2);
@@ -558,7 +537,7 @@ class BoardRenderer {
     ctx.textBaseline = 'middle';
     const lw = ctx.measureText ? ctx.measureText(label).width + 12 : fs * 2.6;
     const ly = cy + LR - fs * 0.2;
-    ctx.fillStyle = occupied ? '#A33429' : '#1A554A';
+    ctx.fillStyle = occupied ? '#A33429' : '#553A2E';
     ctx.fillRect(cx - lw / 2, ly - fs * 0.62, lw, fs * 1.24);
     ctx.fillStyle = '#FFE7B0';
     ctx.fillText(label, cx, ly);

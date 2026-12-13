@@ -1,7 +1,7 @@
 {
   "navigationBarTitleText": "五子棋",
-  "navigationBarBackgroundColor": "#F6F0DF",
+  "navigationBarBackgroundColor": "#FCF9F4",
   "navigationBarTextStyle": "black",
-  "backgroundColor": "#F6F0DF",
+  "backgroundColor": "#FCF9F4",
   "enableShareAppMessage": true
 }

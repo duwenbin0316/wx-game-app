@@ -1,36 +1,43 @@
 @import "../../styles/gomoku.wxss";
 
-.hall { width: 100%; min-height: 100vh; padding-bottom: calc(42rpx + env(safe-area-inset-bottom)); }
-.hero { height: 410rpx; position: relative; overflow: hidden; }
-.brand {
-  position: relative; display: flex; align-items: center; padding: 34rpx 0 0 40rpx;
-  font-size: 94rpx; line-height: 1.14; letter-spacing: 3rpx; color: #143f36;
+.hall { min-height: 100vh; box-sizing: border-box; padding: 52rpx 40rpx calc(40rpx + env(safe-area-inset-bottom)); }
+.section, .room, .mode { display: flex; align-items: center; }
+.section { justify-content: space-between; padding-bottom: 22rpx; }
+.heading { font-size: 32rpx; font-weight: 600; }
+.meta, .empty, .level-detail { font-size: 24rpx; color: #83766d; }
+.levels { display: flex; gap: 16rpx; }
+.level, .mode-list {
+  background: #fffefd;
+  border: 2rpx solid #ede5db;
+  border-radius: 22rpx;
 }
-.brand .seal { margin-left: 10rpx; letter-spacing: 0; }
-.rule { position: relative; padding-left: 48rpx; font-size: 24rpx; letter-spacing: 3rpx; color: #294b44; text-shadow: 0 1rpx 4rpx #fff6d7; }
-.hall-body { position: relative; padding: 14rpx 36rpx 0; }
-.section, .room { display: flex; align-items: center; justify-content: space-between; }
-.section { padding-bottom: 24rpx; }
-.heading { font-size: 44rpx; letter-spacing: 2rpx; }
-.meta, .empty { font-size: 24rpx; color: #647169; }
-.levels { display: flex; gap: 18rpx; }
-.level { flex: 1; height: 224rpx; flex-direction: column; border-radius: 20rpx; }
-.level-name { font-size: 40rpx; letter-spacing: 4rpx; padding: 16rpx 0 8rpx 4rpx; }
-.level-detail { opacity: .84; font-size: 23rpx; font-weight: 400; }
-.stones, .dual-icon { display: flex; align-items: center; height: 46rpx; }
-.stones .pearl, .dual-icon .pearl { width: 42rpx; height: 42rpx; }
-.stones .pearl + .pearl, .dual-icon .white { margin-left: -10rpx; }
-.dual-icon { margin-right: 18rpx; }
-.plus { font-size: 42rpx; line-height: 1; margin-right: 10rpx; }
-.modes { padding: 32rpx 0 46rpx; }
-.modes .choice { height: 106rpx; }
-.rooms-title { padding: 0 0 16rpx; border-bottom: 2rpx solid #d6ccb5; }
-.refresh { font-size: 26rpx; height: 64rpx; padding: 0 10rpx 0 30rpx; }
-.empty { text-align: center; padding: 55rpx 0; }
-.room { padding: 28rpx 0; border-bottom: 2rpx solid #ddd2be; }
-.room-copy { display: flex; flex-direction: column; min-width: 0; gap: 8rpx; }
+.level {
+  flex: 1; height: 168rpx;
+  display: flex; align-items: center; justify-content: center; flex-direction: column;
+}
+.level-name { font-size: 29rpx; font-weight: 600; padding: 12rpx 0 4rpx; }
+.level-detail { font-size: 22rpx; }
+.stones { display: flex; align-items: center; }
+.stones .pearl + .pearl { margin-left: -5rpx; }
+.multiplayer, .rooms-title { padding-top: 52rpx; }
+.mode-list { padding: 0 28rpx; }
+.mode { height: 104rpx; font-size: 29rpx; font-weight: 500; }
+.mode + .mode { border-top: 1rpx solid #efe8df; }
+.mode .meta { margin-left: auto; font-weight: 400; }
+.symbol { position: relative; width: 38rpx; height: 38rpx; margin-right: 22rpx; }
+.symbol::before, .symbol::after { content: ""; position: absolute; }
+.phone::before { left: 6rpx; width: 21rpx; height: 32rpx; border: 3rpx solid #65544a; border-radius: 6rpx; }
+.phone::after { left: 15rpx; top: 28rpx; width: 9rpx; height: 3rpx; border-radius: 2rpx; background: #65544a; }
+.plus::before, .plus::after { background: #b44732; top: 17rpx; left: 4rpx; width: 31rpx; height: 4rpx; border-radius: 3rpx; }
+.plus::after { transform: rotate(90deg); }
+.chevron { width: 12rpx; height: 12rpx; border: solid #b5a99d; border-width: 3rpx 3rpx 0 0; transform: rotate(45deg); margin-left: 14rpx; }
+.rooms-title { padding-top: 36rpx; padding-bottom: 6rpx; }
+.refresh { color: #a3412f; font-size: 25rpx; padding-right: 0; }
+.empty { text-align: center; padding: 42rpx 0; }
+.room { padding: 22rpx 0; border-top: 1rpx solid #e5dbd0; }
+.room-copy { flex: 1; display: flex; flex-direction: column; min-width: 0; gap: 6rpx; }
 .room-name, .room .meta { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.room-name { font-size: 32rpx; font-weight: 600; }
-.join { flex-shrink: 0; width: 138rpx; height: 72rpx; font-size: 28rpx; margin-left: 22rpx; }
-.cleanup { font-size: 23rpx; color: #905341; margin-top: 28rpx; }
-.name-input { background: #f4eedf; border-radius: 14rpx; height: 94rpx; padding: 0 24rpx; margin: 32rpx 0 38rpx; font-size: 30rpx; }
+.room-name { font-size: 29rpx; font-weight: 500; }
+.join { margin-left: 18rpx; min-height: 64rpx; font-size: 25rpx; }
+.cleanup { font-size: 23rpx; }
+.name-input { background: #f7f1e9; border-radius: 14rpx; height: 82rpx; padding: 0 22rpx; margin: 26rpx 0; font-size: 28rpx; }
