@@ -1,123 +1,52 @@
-﻿<view class="wood-bg online-container">
-  <!-- 顶部标题 -->
-  <view class="header">
-    <text class="title">五子棋</text>
-    <text class="version">v{{version}}</text>
+<view class="paper hall">
+  <view class="hero">
+    <canvas type="2d" id="landscape" class="scenery"></canvas>
+    <view class="fog"></view>
+    <view class="brand ink-font">五子棋<view class="seal">对弈</view></view>
+    <text class="rule">黑先白后　五子连珠</text>
   </view>
-
-  <!-- 单机入口 -->
-  <view class="local-btn" bindtap="onLocalGame">
-    <view class="local-btn-main">
-      <text class="local-btn-title">本地对战</text>
-      <text class="local-btn-sub">双人同屏 / 人机对战</text>
+  <view class="hall-body">
+    <view class="section">
+      <text class="ink-font heading">人机对弈</text>
+      <text class="meta">选难度开局 · 你执黑</text>
     </view>
-    <text class="local-btn-arrow">›</text>
-  </view>
-
-  <!-- 本地对战模式选择弹窗 -->
-  <view class="modal-mask" wx:if="{{showLocalModal}}" bindtap="onCancelLocalModal">
-    <view class="modal-card" catchtap="onModalTap">
-      <view class="modal-title">本地对战</view>
-      <view class="modal-subtitle">选择对战模式</view>
-      <view class="wood-key local-mode-btn" bindtap="onStartDual">
-        <view class="local-mode-main">
-          <text class="local-mode-name">双人对战</text>
-          <text class="local-mode-desc">两位玩家轮流落子</text>
-        </view>
-        <text class="local-btn-arrow">›</text>
-      </view>
-      <text class="section-label" style="margin-top: 8rpx;">人机对战</text>
-      <view class="local-difficulty-row">
-        <view class="wood-key diff-btn" data-difficulty="easy" bindtap="onStartAi">
-          <text class="diff-name">简单</text>
-          <text class="diff-desc">会犯错</text>
-        </view>
-        <view class="wood-key diff-btn" data-difficulty="medium" bindtap="onStartAi">
-          <text class="diff-name">普通</text>
-          <text class="diff-desc">攻守兼备</text>
-        </view>
-        <view class="wood-key diff-btn" data-difficulty="hard" bindtap="onStartAi">
-          <text class="diff-name">困难</text>
-          <text class="diff-desc">深度计算</text>
-        </view>
-      </view>
-      <view class="modal-actions" style="margin-top: 28rpx;">
-        <view class="wood-key modal-btn" bindtap="onCancelLocalModal">取消</view>
+    <view class="levels">
+      <view wx:for="{{levels}}" wx:key="id" class="level {{item.id === 'medium' ? 'action' : 'choice'}}"
+            data-difficulty="{{item.id}}" bindtap="onStartAi" hover-class="pressed" hover-start-time="0">
+        <view class="stones"><view wx:for="{{item.stones}}" wx:for-item="color" wx:key="*this" class="pearl {{color}}"></view></view>
+        <text class="level-name ink-font">{{item.name}}</text>
+        <text class="level-detail">{{item.detail}}</text>
       </view>
     </view>
-  </view>
-
-  <!-- 联机区域 -->
-  <view class="local-btn" bindtap="onCreateRoom">
-    <view class="local-btn-main">
-      <text class="local-btn-title">联机对战</text>
-      <text class="local-btn-sub">创建房间，邀请好友加入</text>
-    </view>
-    <text class="local-btn-arrow">›</text>
-  </view>
-
-  <!-- 创建房间弹窗 -->
-  <view class="modal-mask" wx:if="{{showRoomNameModal}}" bindtap="onCancelRoomName">
-    <view class="modal-card" catchtap="onModalTap">
-      <view class="modal-title">创建房间</view>
-      <view class="modal-subtitle">请输入房间名</view>
-      <input
-        class="modal-input"
-        placeholder="例如：好友对战房间"
-        placeholder-class="modal-input-ph"
-        maxlength="20"
-        value="{{roomNameInput}}"
-        bindinput="onRoomNameInput"
-      />
-      <view class="modal-actions">
-        <view class="wood-key modal-btn" bindtap="onCancelRoomName">取消</view>
-        <view class="wood-key wood-key-red modal-btn" bindtap="onConfirmRoomName">创建</view>
+    <view class="actions modes">
+      <view class="choice" bindtap="onStartDual" hover-class="pressed">
+        <view class="dual-icon"><view class="pearl"></view><view class="pearl white"></view></view>同屏双人
       </view>
+      <view class="choice" bindtap="onCreateRoom" hover-class="pressed"><text class="plus">＋</text>创建房间</view>
     </view>
-  </view>
-
-  <!-- 加载状态 -->
-  <view class="loading" wx:if="{{loading}}">
-    <text class="loading-icon">⏳</text>
-    <text class="loading-text">加载中...</text>
-  </view>
-
-  <!-- 房间列表 -->
-  <view class="room-list" wx:else>
-    <view class="section-title-row">
-      <text class="section-title">可用房间</text>
-      <text class="clear-text" bindtap="onClearAllRooms">清空</text>
+    <view class="section rooms-title">
+      <text class="ink-font heading">联机棋室</text>
+      <view class="plain refresh" bindtap="loadRoomList" hover-class="pressed">{{loading ? '刷新中…' : '刷新'}}</view>
     </view>
-
-    <!-- 空状态 -->
-    <view wx:if="{{rooms.length === 0}}" class="empty-state">
-      <text class="empty-icon">📭</text>
-      <text class="empty-text">暂无房间</text>
-      <text class="empty-hint">创建一个新房间<br/>开始游戏吧</text>
-      <view class="empty-action">
-        <view class="wood-key wood-key-red empty-action-btn" bindtap="onCreateRoom">创建房间</view>
+    <view wx:if="{{roomError}}" class="empty" bindtap="loadRoomList">暂时无法获取房间，点此重试</view>
+    <view wx:elif="{{!rooms.length}}" class="empty">{{loading ? '正在查找房间…' : '暂无空位，创建房间邀请好友吧'}}</view>
+    <view wx:for="{{rooms}}" wx:key="_id" class="room">
+      <view class="room-copy">
+        <text class="room-name">{{item.name || '好友对局'}}</text>
+        <text class="meta">{{item.creatorInfo.nickName || '玩家'}}　·　{{item.createdAt}}</text>
       </view>
+      <view class="action join" data-room-id="{{item._id}}" data-room-name="{{item.name}}" bindtap="onJoinRoom" hover-class="pressed">加入</view>
     </view>
-
-    <!-- 房间卡片 -->
-    <view wx:for="{{rooms}}" wx:key="_id" class="room-item">
-      <view class="room-main-info">
-        <view class="room-name">
-          {{item.name}}
-          <view class="room-status">等待加入</view>
-        </view>
-        <view class="room-details">
-          <view class="creator-info">
-            <view class="creator-avatar">{{item.creatorInfo.nickName.charAt(0)}}</view>
-            <text>{{item.creatorInfo.nickName}}</text>
-          </view>
-          <text class="time">{{item.createdAt}}</text>
-        </view>
-      </view>
-      <view class="room-actions">
-        <view class="wood-key wood-key-red join-btn" data-room-id="{{item._id}}" data-room-name="{{item.name}}" bindtap="onJoinRoom">
-          加入
-        </view>
+    <view class="plain cleanup" wx:if="{{rooms.length}}" bindtap="onClearAllRooms">清空所有房间</view>
+  </view>
+  <view class="scrim" wx:if="{{showRoomNameModal}}" bindtap="onCancelRoomName" catchtouchmove="onModalTap">
+    <view class="sheet" catchtap="onModalTap">
+      <view class="ink-font sheet-title">创建房间</view>
+      <input class="name-input" placeholder="输入房间名，最多 20 个字" maxlength="20"
+             value="{{roomNameInput}}" bindinput="onRoomNameInput" confirm-type="done" bindconfirm="onConfirmRoomName"/>
+      <view class="actions">
+        <view class="choice" bindtap="onCancelRoomName" hover-class="pressed">取消</view>
+        <view class="action" bindtap="onConfirmRoomName" hover-class="pressed">创建</view>
       </view>
     </view>
   </view>

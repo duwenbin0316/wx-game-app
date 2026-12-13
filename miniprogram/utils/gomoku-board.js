@@ -14,9 +14,9 @@ const { woodFill, rng } = require('./wood-art.js');
 const N = 15;
 const LETTERS = 'ABCDEFGHJKLMNOP';   // 惯例跳过 I,避免和 1 混淆
 const STARS = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
-const BOARD_WOOD = '#DCA964';
-const INK = 'rgba(48, 26, 8, 0.82)';
-const DROP_MS = 200;      // 落子下落时长
+const BOARD_WOOD = '#E3B574';
+const INK = 'rgba(62, 35, 12, 0.81)';
+const DROP_MS = 145;      // 落子下落时长
 const RIPPLE_MS = 460;    // 落定涟漪时长
 const LOUPE_ZOOM = 2;
 
@@ -28,7 +28,7 @@ class BoardRenderer {
     this.size = size;
     this.dpr = (opts && opts.dpr) || 2;
     this.createCanvas = opts && opts.createCanvas;
-    this.margin = Math.round(size * 0.065);
+    this.margin = Math.round(size * 0.069);
     this.gap = (size - this.margin * 2) / (N - 1);
     this.radius = this.gap * 0.47;
     this.state = {
@@ -56,19 +56,13 @@ class BoardRenderer {
     return { r, c };
   }
 
-  // 拖动瞄准用:不限距离,夹到棋盘范围内
-  nearest(x, y) {
-    const clamp = v => Math.max(0, Math.min(N - 1, v));
-    return {
-      r: clamp(Math.round((y - this.margin) / this.gap)),
-      c: clamp(Math.round((x - this.margin) / this.gap)),
-    };
-  }
-
   setState(patch) {
     const next = Object.assign({}, this.state, patch);
     // 新出现的棋子播落子动画(本地、电脑、对手联机落子都走这里)
     const board = next.board;
+    if (patch.noAnim || (patch.board && !next.lastKey)) this.anims = [];
+    if (next.winCells.length && !this.state.winCells.length) this.winAt = Date.now();
+    if (next.hint && next.hint !== this.state.hint) this.hintAt = Date.now();
     if (board && this.prevBoard && !patch.noAnim && patch.board) {
       let added = 0;
       const fresh = [];
@@ -89,11 +83,14 @@ class BoardRenderer {
   }
 
   _needsLoop() {
-    return this.anims.length > 0 || this.state.winCells.length > 0 || !!this.state.hint;
+    const now = Date.now();
+    return this.anims.length > 0 ||
+      (this.state.winCells.length && now - this.winAt < 1050) ||
+      (!this.state.still && this.state.hint && now - this.hintAt < 2400);
   }
 
   draw() {
-    if (this.raf) return;   // 已经在动画循环里,下一帧会画
+    if (this.raf != null) return;   // 已经在动画循环里,下一帧会画
     this._frame();
     if (this._needsLoop()) this._loop();
   }
@@ -111,7 +108,7 @@ class BoardRenderer {
   }
 
   stop() {
-    if (this.raf) {
+    if (this.raf != null) {
       this.canvas.cancelAnimationFrame(this.raf);
       this.raf = null;
     }
@@ -149,7 +146,13 @@ class BoardRenderer {
 
   // 棋盘:榧木直纹 + 四边倒角 + 墨线 + 星位 + 刻字坐标
   _paintBoard(g, S) {
-    woodFill(g, 0, 0, S, S, BOARD_WOOD, rng(1507), { vertical: true, lines: 26, lineWidth: 0.9, knot: 0, contrast: 0.75 });
+    woodFill(g, 0, 0, S, S, BOARD_WOOD, rng(1507), { vertical: true, lines: 70, lineWidth: 0.55, knot: 0, contrast: 0.38 });
+    // 榧木细管纹，固定种子让放大镜和原盘纹理吻合。
+    const random = rng(643);
+    for (let i = 0; i < 1200; i++) {
+      g.fillStyle = i % 3 ? 'rgba(126,61,16,0.065)' : 'rgba(255,249,200,0.22)';
+      g.fillRect(random() * S, random() * S, 0.35 + random() * 0.4, 1 + random() * 12);
+    }
     const light = g.createLinearGradient(0, 0, S, S);
     light.addColorStop(0, 'rgba(255, 246, 225, 0.22)');
     light.addColorStop(0.55, 'rgba(255, 246, 225, 0)');
@@ -165,6 +168,27 @@ class BoardRenderer {
     g.fillRect(0, S - e, S, e);
     g.fillRect(S - e, 0, e, S);
 
+    // 四角各一道回纹。
+    for (let i = 0; i < 4; i++) {
+      g.save();
+      g.translate(S / 2, S / 2);
+      g.rotate(i * Math.PI / 2);
+      g.translate(-S / 2, -S / 2);
+      const u = this.margin / 7;
+      g.strokeStyle = 'rgba(107,57,17,.66)';
+      g.lineWidth = Math.max(1, u * 0.37);
+      g.beginPath();
+      g.moveTo(1.45 * u, S / 2);
+      g.lineTo(1.45 * u, 1.45 * u);
+      g.lineTo(4.3 * u, 1.45 * u);
+      g.lineTo(4.3 * u, 4.3 * u);
+      g.lineTo(2.8 * u, 4.3 * u);
+      g.lineTo(2.8 * u, 2.8 * u);
+      g.moveTo(4.3 * u, 1.45 * u);
+      g.lineTo(S / 2, 1.45 * u);
+      g.stroke();
+      g.restore();
+    }
     // 墨线:内线细、外框粗
     const lo = this.pos(0);
     const hi = this.pos(N - 1);
@@ -190,9 +214,10 @@ class BoardRenderer {
     g.font = `bold ${fs}px sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    const m = this.margin * 0.46;
+    const m = this.margin * 0.54;
     for (let i = 0; i < N; i++) {
-      [[LETTERS[i], this.pos(i), m], [String(N - i), m, this.pos(i)]].forEach(([t, x, y]) => {
+      [[LETTERS[i], this.pos(i), m], [String(N - i), m, this.pos(i)],
+        [LETTERS[i], this.pos(i), S - m], [String(N - i), S - m, this.pos(i)]].forEach(([t, x, y]) => {
         g.fillStyle = 'rgba(255, 238, 205, 0.55)';
         g.fillText(t, x, y + 0.8);
         g.fillStyle = 'rgba(82, 44, 12, 0.78)';
@@ -340,8 +365,9 @@ class BoardRenderer {
         } else {
           this._stone(ctx, x, y, v, 1, 1);
         }
+        if (a && now - a.t0 < DROP_MS) continue;
         if (winSet[key]) {
-          ctx.strokeStyle = '#FFD24A';
+          ctx.strokeStyle = '#FFEB87';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(x, y, R + 1.5, 0, Math.PI * 2);
@@ -349,13 +375,13 @@ class BoardRenderer {
         }
         const num = st.numbers && st.numbers[key];
         if (num) {
-          ctx.fillStyle = key === st.lastKey ? '#E8483E' : (v === 'black' ? '#F2F0EA' : '#1A1A1E');
+          ctx.fillStyle = key === st.lastKey ? (v === 'black' ? '#FFAA68' : '#AD241A') : (v === 'black' ? '#F2F0EA' : '#1A1A1E');
           ctx.font = `bold ${Math.round(R * (num >= 100 ? 0.78 : 0.95))}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(String(num), x, y + 0.5);
           ctx.textBaseline = 'alphabetic';
-        } else if (key === st.lastKey && !a) {
+        } else if (key === st.lastKey) {
           // 最后一手:红色小圆点,带一圈浅色描边,黑白子上都显眼
           ctx.fillStyle = v === 'black' ? 'rgba(255, 255, 255, 0.85)' : 'rgba(40, 20, 10, 0.5)';
           ctx.beginPath();
@@ -376,31 +402,49 @@ class BoardRenderer {
     pts.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
     const [r1, c1] = pts[0];
     const [r2, c2] = pts[pts.length - 1];
-    const pulse = 0.55 + 0.45 * Math.sin(now / 220);
+    const t = Math.min(1, Math.max(0, (now - this.winAt - DROP_MS) / 480));
+    const k = 1 - Math.pow(1 - t, 3);
+    const pulse = 1 - Math.min(1, (now - this.winAt) / 1000);
+    const x = this.pos(c1) + (this.pos(c2) - this.pos(c1)) * k;
+    const y = this.pos(r1) + (this.pos(r2) - this.pos(r1)) * k;
     ctx.save();
     ctx.lineCap = 'round';
-    ctx.strokeStyle = `rgba(255, 200, 60, ${0.25 * pulse})`;
-    ctx.lineWidth = this.radius * 1.3;
     ctx.beginPath();
     ctx.moveTo(this.pos(c1), this.pos(r1));
-    ctx.lineTo(this.pos(c2), this.pos(r2));
+    ctx.lineTo(x, y);
+    ctx.strokeStyle = 'rgba(255,177,50,' + (0.15 + pulse * 0.34) + ')';
+    ctx.lineWidth = this.radius * 1.3;
     ctx.stroke();
-    ctx.strokeStyle = `rgba(255, 220, 90, ${0.65 + 0.35 * pulse})`;
-    ctx.lineWidth = Math.max(2, this.radius * 0.22);
-    ctx.stroke();
+    if (!this.state.numbers) {
+      ctx.strokeStyle = '#9D521A';
+      ctx.lineWidth = this.radius * 0.38;
+      ctx.stroke();
+      ctx.strokeStyle = '#FFEB97';
+      ctx.lineWidth = this.radius * 0.22;
+      ctx.stroke();
+    }
+    if (pulse > 0) {
+      const flare = ctx.createRadialGradient(x, y, 0, x, y, this.gap);
+      flare.addColorStop(0, '#FFFFD4');
+      flare.addColorStop(1, 'rgba(255,190,54,0)');
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = flare;
+      ctx.fillRect(x - this.gap, y - this.gap, this.gap * 2, this.gap * 2);
+    }
     ctx.restore();
   }
 
   _drawHint(ctx, hint, now) {
     const x = this.pos(hint.c);
     const y = this.pos(hint.r);
-    const t = (now % 1000) / 1000;
-    ctx.strokeStyle = `rgba(60, 200, 120, ${0.9 - t * 0.7})`;
+    const age = now - this.hintAt;
+    const t = age < 2300 ? (age % 800) / 800 : 0.24;
+    ctx.strokeStyle = `rgba(15, 106, 83, ${0.9 - t * 0.7})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(x, y, this.radius * (0.7 + t * 0.7), 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(60, 200, 120, 0.85)';
+    ctx.fillStyle = 'rgba(15, 106, 83, 0.85)';
     ctx.beginPath();
     ctx.arc(x, y, this.radius * 0.3, 0, Math.PI * 2);
     ctx.fill();
@@ -413,12 +457,32 @@ class BoardRenderer {
     const x = this.pos(g.c);
     const y = this.pos(g.r);
     ctx.save();
-    ctx.strokeStyle = strong ? 'rgba(200, 70, 30, 0.6)' : 'rgba(200, 70, 30, 0.42)';
+    const occupied = this.state.board[g.r][g.c] !== '';
+    ctx.fillStyle = occupied ? 'rgba(185,45,22,.18)' : 'rgba(255,249,180,.34)';
+    const span = this.gap * 0.82;
+    ctx.fillRect(lo, y - span / 2, hi - lo, span);
+    ctx.fillRect(x - span / 2, lo, span, hi - lo);
+    ctx.strokeStyle = occupied ? '#B83D28' : '#256453';
     ctx.lineWidth = strong ? 2 : 1.5;
     ctx.beginPath();
     ctx.moveTo(lo, y); ctx.lineTo(hi, y);
     ctx.moveTo(x, lo); ctx.lineTo(x, hi);
     ctx.stroke();
+    // 同步点亮四边的坐标。
+    const m = this.margin * 0.54;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold ' + Math.round(this.margin * 0.46) + 'px sans-serif';
+    [m, this.size - m].forEach(edge => {
+      [[x, edge, LETTERS[g.c]], [edge, y, String(N - g.r)]].forEach(([px, py, text]) => {
+        ctx.fillStyle = occupied ? '#A33429' : '#1A554A';
+        ctx.beginPath();
+        ctx.arc(px, py, this.margin * 0.39, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFAD9';
+        ctx.fillText(text, px, py);
+      });
+    });
     ctx.restore();
   }
 
@@ -428,7 +492,7 @@ class BoardRenderer {
     const y = this.pos(g.r);
     this._stone(ctx, x, y, g.color, 1, aiming ? 0.7 : 0.6);
     ctx.save();
-    ctx.strokeStyle = aiming ? '#FFB547' : '#E0902C';
+    ctx.strokeStyle = aiming ? '#FFF5A8' : '#195849';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(x, y, this.radius + 2.5, 0, Math.PI * 2);
@@ -439,13 +503,17 @@ class BoardRenderer {
   // 放大镜:在手指上方(上面放不下就放下面)画一个圆,里面是目标点附近 2 倍放大
   _drawLoupe(ctx, aim, now) {
     const S = this.size;
-    const LR = this.gap * 2.6;                 // 放大镜半径
+    const LR = this.gap * 2.32;                 // 放大镜半径
     const tx = aim.touch.x;
     const ty = aim.touch.y;
-    let cx = Math.max(LR + 2, Math.min(S - LR - 2, tx));
+    let cx = Math.max(LR + 6, Math.min(S - LR - 6, tx));
     let cy = ty - LR - this.gap * 1.6;
-    if (cy - LR < 2) cy = ty + LR + this.gap * 1.6;
-    cy = Math.max(LR + 2, Math.min(S - LR - 2, cy));
+    if (cy - LR < 6) {
+      // 顶部落点让镜片移到手指侧边，避免被掌心挡住。
+      cx = tx < S / 2 ? tx + LR + this.gap * 1.7 : tx - LR - this.gap * 1.7;
+      cy = ty;
+    }
+    cy = Math.max(LR + 6, Math.min(S - LR - 8, cy));
     const px = this.pos(aim.c);
     const py = this.pos(aim.r);
     ctx.save();
@@ -482,14 +550,15 @@ class BoardRenderer {
     ctx.arc(cx, cy, LR + 1, 0, Math.PI * 2);
     ctx.stroke();
     // 坐标小牌
-    const label = `${LETTERS[aim.c]}${N - aim.r}`;
+    const occupied = this.state.board[aim.r][aim.c] !== '';
+    const label = occupied ? '已有棋子' : LETTERS[aim.c] + (N - aim.r);
     const fs = Math.max(10, Math.round(this.gap * 0.62));
     ctx.font = `bold ${fs}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const lw = ctx.measureText ? ctx.measureText(label).width + 12 : fs * 2.6;
     const ly = cy + LR - fs * 0.2;
-    ctx.fillStyle = 'rgba(60, 30, 8, 0.88)';
+    ctx.fillStyle = occupied ? '#A33429' : '#1A554A';
     ctx.fillRect(cx - lw / 2, ly - fs * 0.62, lw, fs * 1.24);
     ctx.fillStyle = '#FFE7B0';
     ctx.fillText(label, cx, ly);

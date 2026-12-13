@@ -251,4 +251,21 @@ function chooseMove(board, color, level, opts) {
   return toMove(search(engine, me, budget));
 }
 
-module.exports = { chooseMove, N };
+// 提示只解释能从棋面直接验证的形状，不把启发式分数当作胜率。
+function explainMove(board, color, move) {
+  const engine = new Engine(board);
+  const me = color === 'black' ? BLACK : WHITE;
+  const p = move.r * N + move.c;
+  if (engine.winsAt(p, me)) return '直接连五';
+  if (engine.winsAt(p, 3 - me)) return '挡住对方连五';
+  if (engine.stones === 0) return '占据天元';
+  const open = (side, count) => CELL_WINDOWS[p].some(w =>
+    engine.cnt[side][w] === count && engine.cnt[3 - side][w] === 0);
+  if (open(me, 3)) return '形成四子威胁';
+  if (open(3 - me, 3)) return '阻止对方成四';
+  if (open(me, 2)) return '布局三子';
+  if (open(3 - me, 2)) return '限制对方延伸';
+  return '争取发展空间';
+}
+
+module.exports = { chooseMove, explainMove, N };

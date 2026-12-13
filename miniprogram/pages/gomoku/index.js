@@ -1,6 +1,16 @@
 ﻿// 棋盘用 Canvas 绘制(utils/gomoku-board.js),人机对战用 utils/gomoku-ai.js
 const { BoardRenderer, LETTERS } = require('../../utils/gomoku-board');
-const { chooseMove } = require('../../utils/gomoku-ai');
+const { chooseMove, explainMove } = require('../../utils/gomoku-ai');
+const { paintScene } = require('../../utils/gomoku-scene');
+
+function compactLayout() {
+  const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+  return info.windowHeight < info.windowWidth * 1.72;
+}
+
+function position(row, col) {
+  return LETTERS[col] + (15 - row);
+}
 
 const PREF_KEY = 'gomoku_prefs';        // { confirm, numbers }
 const RECORD_KEY = 'gomoku_ai_record';  // { easy: { w, l }, medium, hard }
@@ -22,7 +32,7 @@ Page({
     roomInfo: null,
     roomName: '',
     inviteJoin: false,
-    inviteFromCreate: false,
+    roomError: false,
     userInfo: null,
     blackName: '玩家1',
     whiteName: '玩家2',
@@ -35,7 +45,6 @@ Page({
     isUndoWaiting: false,
     isRestartWaiting: false,
     isFlipping: false,
-    resultIcon: '',
     hasClosedRoom: false,
     isAiMode: false,
     aiDifficulty: 'medium',
@@ -44,7 +53,6 @@ Page({
     showResult: false,
     resultTitle: '',
     resultSub: '',
-    resultIsWin: false,
     // 落子确认 / 手数显示(本地偏好)
     confirmMode: true,
     showNumbers: false,
@@ -56,11 +64,21 @@ Page({
     canReview: false,
     reviewMode: false,
     reviewStep: 0,
-    reviewTotal: 0
+    reviewTotal: 0,
+    playingBack: false,
+    compact: false,
+    settingsOpen: false,
+    sound: true,
+    haptic: true,
+    moveCount: 0,
+    activeSide: 'black',
+    lastNotation: '',
+    turnText: '黑棋先行',
+    status: ''
   },
 
   onLoad(options) {
-    const { roomId, mode, roomName, created, invite, ai, difficulty } = options;
+    const { roomId, mode, roomName, invite, ai, difficulty } = options;
     const decodedRoomName = roomName ? decodeURIComponent(roomName) : '';
 
     // 所有 setData 之后顺手重绘棋盘:棋盘状态散落在十几处 setData 里,
@@ -68,12 +86,12 @@ Page({
     const rawSetData = this.setData;
     this._rawSetData = rawSetData;
     this.setData = (patch, cb) => {
+      if (this._disposed) return;
       rawSetData.call(this, patch, cb);
       this.renderBoard();
     };
-    this._ghost = null;
-    this._hint = null;
-    this._aim = null;
+    this._clearSelection();
+    this.setData({ compact: compactLayout() });
     this.loadPrefs();
     this.initAudio();
     this.pendingMove = null;
@@ -88,8 +106,7 @@ Page({
         mode: 'online',
         roomId,
         roomName: decodedRoomName,
-        inviteJoin: invite === '1',
-        inviteFromCreate: created === '1'
+        inviteJoin: invite === '1'
       }, () => {
         if (decodedRoomName) {
           wx.setNavigationBarTitle({ title: `房间：${decodedRoomName}` });
@@ -99,7 +116,7 @@ Page({
     } else {
       this.setData({
         isAiMode: ai === '1',
-        aiDifficulty: difficulty || 'medium'
+        aiDifficulty: DIFF_LABELS[difficulty] ? difficulty : 'medium'
       }, () => {
         this.initLocalGame();
       });
@@ -107,13 +124,25 @@ Page({
   },
 
   onReady() {
-    wx.createSelectorQuery()
+    this._mountBoard();
+  },
+
+  onResize() {
+    this.onBoardTouchCancel();
+    this.setData({ compact: compactLayout() }, () => this._mountBoard());
+  },
+
+  _mountBoard() {
+    paintScene(this, false);
+    wx.createSelectorQuery().in(this)
       .select('#board-canvas')
       .fields({ node: true, size: true, rect: true })
       .exec(res => {
         const info = res && res[0];
-        if (!info || !info.node) return;
-        const dpr = wx.getSystemInfoSync().pixelRatio || 2;
+        if (this._disposed || !info || !info.node || !info.width) return;
+        if (this._renderer) this._renderer.stop();
+        const system = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+        const dpr = Math.min(system.pixelRatio || 2, 3);
         const canvas = info.node;
         canvas.width = Math.round(info.width * dpr);
         canvas.height = Math.round(info.height * dpr);
@@ -129,6 +158,11 @@ Page({
   },
 
   onUnload() {
+    this._disposed = true;
+    this._stopPlayback();
+    this._clearSelection();
+    clearTimeout(this._aiTimer);
+    clearTimeout(this._flipTimer);
     this.isPageActive = false;
     if (this._renderer) this._renderer.stop();
     this.clearWatchRetry();
@@ -152,7 +186,9 @@ Page({
 
   onShow() {
     this.isPageActive = true;
-    if (this.data.mode === 'online' && this.data.roomId && !this.data.hasClosedRoom) {
+    if (this._renderer) this.renderBoard();
+    if (this.data.isAiMode && this.data.currentPlayer === 'white' && !this.data.winner) this.scheduleAi();
+    if (this.hasRoomReady && this.data.mode === 'online' && this.data.roomId && !this.data.hasClosedRoom) {
       this.startRoomWatch();
       this.startRoomPolling();
       this.pollRoomInfo();
@@ -164,6 +200,10 @@ Page({
 
   onHide() {
     this.isPageActive = false;
+    this._stopPlayback();
+    this.onBoardTouchCancel();
+    clearTimeout(this._aiTimer);
+    if (this._renderer) this._renderer.stop();
     this.clearWatchRetry();
     this.stopRoomWatch();
     this.stopRoomPolling();
@@ -175,13 +215,21 @@ Page({
     // 页面隐藏时不自动删除房间，保留房间供其他玩家使用
   },
 
+  _clearSelection() {
+    clearTimeout(this._loupeTimer);
+    this._aim = null;
+    this._ghost = null;
+    this._hint = null;
+  },
+
   initLocalGame() {
+    clearTimeout(this._aiTimer);
+    this._stopPlayback();
+    this._clearSelection();
     const boardSize = this.data.boardSize;
     const board = Array(boardSize).fill(null).map(() => Array(boardSize).fill(''));
     const isAiMode = this.data.isAiMode;
     const aiLabel = DIFF_LABELS[this.data.aiDifficulty] || '普通';
-    this._ghost = null;
-    this._hint = null;
     this.setData({
       board,
       currentPlayer: 'black',
@@ -206,6 +254,9 @@ Page({
   },
 
   async initOnlineGame() {
+    if (this._joining) return;
+    this._joining = true;
+    this.setData({ roomError: false });
     try {
       wx.showLoading({ title: '加载游戏...' });
 
@@ -224,15 +275,18 @@ Page({
           name: 'quickstartFunctions',
           data: { type: 'getOpenId' }
         });
-        const myOpenid = openidResult.result.openid;
-        const myColor = room.blackPlayer === myOpenid ? 'black' : 'white';
-        const canPlay = room.currentPlayer === myColor && room.status === 'playing';
+        const myOpenid = openidResult && openidResult.result && openidResult.result.openid;
+        if (!myOpenid || this._disposed) throw new Error('无法确认玩家身份');
+        const myColor = room.blackPlayer === myOpenid ? 'black' : (room.whitePlayer === myOpenid ? 'white' : null);
+        const last = room.moveHistory && room.moveHistory[room.moveHistory.length - 1];
+        const canPlay = !!myColor && room.currentPlayer === myColor && room.status === 'playing';
 
         const undoState = this.getOnlineUndoState(room, myColor);
         this.setData({
           roomInfo: room,
           roomName: room.name || this.data.roomName,
           board: room.board,
+          lastMoveKey: last ? last.row + '-' + last.col : '',
           currentPlayer: room.currentPlayer,
           winner: room.winner,
           myColor,
@@ -246,6 +300,7 @@ Page({
           undoLeft: undoState.undoLeft
         });
         this.hasRoomReady = true;
+        if (room.winner) this.notifyWinner(room.winner);
         if (room.name) {
           wx.setNavigationBarTitle({ title: `房间：${room.name}` });
         }
@@ -253,6 +308,7 @@ Page({
         // 进房时若本局已被掀翻，标记为已处理，避免回放旧的掀桌动画
         if (room.lastActionType === 'flip' && room.flippedAt) {
           this.handledFlipAt = String(new Date(room.flippedAt).getTime());
+          this.setData({ showResult: true, resultTitle: '本局作废', resultSub: '棋盘已被掀翻', canPlay: false });
         }
 
         this.handlePendingUndo(room);
@@ -261,26 +317,24 @@ Page({
           await this.tryJoinRoomFromInvite(room, myOpenid);
         }
 
-        if (this.data.inviteFromCreate && !this.hasPromptedInvite) {
-          this.hasPromptedInvite = true;
-          this.promptInvite();
-        }
-
         this.startRoomWatch();
         this.startRoomPolling();
       } else {
+        this.setData({ roomError: true });
         wx.showToast({
-          title: (result.result && result.result.errMsg) || '加载游戏失败',
+          title: (result && result.result && result.result.errMsg) || '加载游戏失败',
           icon: 'none'
         });
       }
     } catch (e) {
+      this.setData({ roomError: true });
       console.error('初始化在线游戏失败', e);
       wx.showToast({
         title: '网络错误',
         icon: 'none'
       });
     } finally {
+      this._joining = false;
       wx.hideLoading();
     }
   },
@@ -290,14 +344,44 @@ Page({
   getHistory() {
     if (this.data.mode === 'online') {
       const room = this.data.roomInfo;
-      return room && Array.isArray(room.moveHistory) ? room.moveHistory : [];
+      const history = room && Array.isArray(room.moveHistory) ? room.moveHistory : [];
+      // 等待房间监听返回时，手数、复盘和棋盘使用同一份乐观落子。
+      return this.pendingMove ? history.concat(this.pendingMove) : history;
     }
     return this.data.moveHistory || [];
   },
 
+  _syncTable(moves) {
+    const d = this.data;
+    const last = moves[moves.length - 1];
+    const side = d.currentPlayer;
+    let activeSide = side;
+    let turnText = side === 'black' ? (last ? '黑棋落子' : '黑棋先行') : '白棋落子';
+    if (d.reviewMode) {
+      turnText = '棋局复盘';
+      activeSide = last ? last.player : '';
+    } else if (d.winner || d.showResult) {
+      activeSide = d.winner || '';
+      turnText = d.winner === 'black' ? '黑棋胜' : d.winner === 'white' ? '白棋胜' : '对局结束';
+    } else if (d.mode === 'online') {
+      if (d.roomError) { turnText = '连接失败'; activeSide = ''; }
+      else if (d.status === 'waiting') { turnText = '等待好友'; activeSide = ''; }
+      else if (!d.myColor) { turnText = d.status === 'playing' ? '观战中' : '连接中'; }
+      else turnText = d.canPlay ? '轮到你了' : '对方回合';
+    } else if (d.isAiMode) {
+      turnText = side === 'black' ? '你的回合' : '电脑思考中';
+    }
+    const patch = {
+      turnText, activeSide, moveCount: moves.length,
+      lastNotation: last ? (last.player === 'black' ? '黑 ' : '白 ') + position(last.row, last.col) : '',
+      ghostLabel: this._ghost && !d.reviewMode ? position(this._ghost.r, this._ghost.c) : ''
+    };
+    if (Object.keys(patch).some(k => patch[k] !== d[k])) this._rawSetData.call(this, patch);
+  },
+
   renderBoard() {
     const renderer = this._renderer;
-    if (!renderer) return;
+    if (!renderer || this._disposed || this.isPageActive === false) return;
     const d = this.data;
     const history = this.getHistory();
     const size = d.boardSize;
@@ -315,7 +399,10 @@ Page({
       lastKey = last ? `${last.row}-${last.col}` : '';
       if (d.reviewStep < d.reviewTotal) winCells = [];
     }
-    if (!Array.isArray(board) || board.length !== size) return;
+    if (!Array.isArray(board) || board.length !== size) {
+      this._syncTable(moves);
+      return;
+    }
 
     let numbers = null;
     if (d.showNumbers || d.reviewMode) {
@@ -325,9 +412,8 @@ Page({
     // 预落子点被占了(比如对手先下到那里)就作废
     if (this._ghost && board[this._ghost.r] && board[this._ghost.r][this._ghost.c]) this._ghost = null;
     if (this._hint && board[this._hint.r] && board[this._hint.r][this._hint.c]) this._hint = null;
-    // 大号"落子"按钮跟着预落子走(用原始 setData,免得又触发重绘)
-    const ghostLabel = this._ghost && !d.reviewMode ? `${LETTERS[this._ghost.c]}${size - this._ghost.r}` : '';
-    if (ghostLabel !== d.ghostLabel && this._rawSetData) this._rawSetData.call(this, { ghostLabel });
+    if (!this._canAim() && !d.settingsOpen) this._clearSelection();
+    this._syncTable(moves);
 
     renderer.setState({
       board,
@@ -339,6 +425,7 @@ Page({
       hint: d.reviewMode ? null : this._hint,
       dim: d.mode === 'online' && d.roomInfo && d.roomInfo.status === 'waiting',
       noAnim: d.reviewMode,
+      still: d.reviewMode || d.showResult || d.settingsOpen,
     });
   },
 
@@ -355,14 +442,14 @@ Page({
       x = t.clientX - this._boardRect.left;
       y = t.clientY - this._boardRect.top;
     }
-    return typeof x === 'number' ? { x, y } : null;
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
   },
 
-  // 现在轮不轮到自己点棋盘(轮不到就走老逻辑,让 onCellTap 给出提示)
+  // 只接受始于当前回合的单指操作。
   _canAim() {
     const d = this.data;
-    if (d.winner || d.reviewMode || d.isFlipping) return false;
-    if (d.mode === 'online' && !d.canPlay) return false;
+    if (d.winner || d.reviewMode || d.isFlipping || d.settingsOpen || d.showResult || d.isUndoWaiting || d.isRestartWaiting) return false;
+    if (d.mode === 'online' && (!d.canPlay || !d.myColor || d.roomError)) return false;
     if (d.isAiMode && d.currentPlayer === 'white') return false;
     return true;
   },
@@ -372,18 +459,20 @@ Page({
   },
 
   onBoardTouchStart(e) {
+    if (e.touches.length !== 1) { this.onBoardTouchCancel(); return; }
     const p = this._touchPoint(e, 'touches');
     if (!p || !this._renderer || !this._canAim()) {
       this._aim = null;
       return;
     }
-    const cell = this._renderer.nearest(p.x, p.y);
+    const cell = this._renderer.hitTest(p.x, p.y);
+    if (!cell) return;
     this._aimStart = { x: p.x, y: p.y };
     this._aimDragged = false;
     this._aim = { r: cell.r, c: cell.c, color: this.data.currentPlayer, touch: null, at: p };
     clearTimeout(this._loupeTimer);
     this._loupeTimer = setTimeout(() => {
-      if (this._aim) {
+      if (this._aim && !this._aim.outside) {
         this._aim.touch = this._aim.at;
         this._redrawAim();
       }
@@ -392,15 +481,20 @@ Page({
   },
 
   onBoardTouchMove(e) {
-    if (!this._aim) return;
+    if (!this._aim || e.touches.length !== 1) return;
     const p = this._touchPoint(e, 'touches');
     if (!p) return;
     const dx = p.x - this._aimStart.x;
     const dy = p.y - this._aimStart.y;
     if (!this._aimDragged && dx * dx + dy * dy > 64) this._aimDragged = true;
-    const cell = this._renderer.nearest(p.x, p.y);
+    const cell = this._renderer.hitTest(p.x, p.y);
+    this._aim.outside = !cell;
+    if (!cell) {
+      if (this._renderer) this._renderer.setState({ aim: null });
+      return;
+    }
     if (cell.r !== this._aim.r || cell.c !== this._aim.c) {
-      try { wx.vibrateShort({ type: 'light' }); } catch (err) {}
+      this.vibrate('light');
     }
     this._aim.r = cell.r;
     this._aim.c = cell.c;
@@ -413,21 +507,22 @@ Page({
     clearTimeout(this._loupeTimer);
     const aim = this._aim;
     this._aim = null;
-    if (!aim) {
-      // 轮不到自己:按老逻辑点一下,让 onCellTap 提示"不是你的回合"之类
-      const p = this._touchPoint(e, 'changedTouches');
-      const cell = p && this._renderer && this._renderer.hitTest(p.x, p.y);
-      if (cell) this.onCellTap(cell.r, cell.c);
+    if (!aim) return;
+    this._redrawAim();
+    if (!this._canAim() || this.data.currentPlayer !== aim.color) return;
+    const p = this._touchPoint(e, 'changedTouches') || aim.at;
+    const cell = this._renderer.hitTest(p.x, p.y);
+    if (!cell || aim.outside) return;
+    const board = this.data.board;
+    if (!board[cell.r] || board[cell.r][cell.c] !== '') {
+      wx.showToast({ title: '这里已有棋子', icon: 'none', duration: 800 });
       return;
     }
-    this._redrawAim();
-    const board = this.data.board;
-    if (!board[aim.r] || board[aim.r][aim.c] !== '') return;
     // 落子确认模式下:拖着瞄准后松手停在预落子上,只是"再看一眼",不直接落子
     const g = this._ghost;
-    const sameAsGhost = g && g.r === aim.r && g.c === aim.c;
+    const sameAsGhost = g && g.r === cell.r && g.c === cell.c;
     if (this.data.confirmMode && sameAsGhost && this._aimDragged) return;
-    this.onCellTap(aim.r, aim.c);
+    this.onCellTap(cell.r, cell.c);
   },
 
   onBoardTouchCancel() {
@@ -439,11 +534,11 @@ Page({
   // 大号"落子"按钮:确认预落子
   onGhostConfirm() {
     const g = this._ghost;
-    if (g) this.onCellTap(g.r, g.c);
+    if (g && this._canAim() && g.color === this.data.currentPlayer) this.onCellTap(g.r, g.c);
   },
 
   onGhostCancel() {
-    this._ghost = null;
+    this._clearSelection();
     this.setData({ ghostTip: '' });
   },
 
@@ -453,18 +548,42 @@ Page({
     try { prefs = wx.getStorageSync(PREF_KEY) || {}; } catch (e) {}
     this.setData({
       confirmMode: prefs.confirm !== false,
-      showNumbers: !!prefs.numbers
+      showNumbers: !!prefs.numbers,
+      sound: prefs.sound !== false,
+      haptic: prefs.haptic !== false
     });
   },
 
   savePrefs() {
     try {
-      wx.setStorageSync(PREF_KEY, { confirm: this.data.confirmMode, numbers: this.data.showNumbers });
+      wx.setStorageSync(PREF_KEY, { confirm: this.data.confirmMode, numbers: this.data.showNumbers, sound: this.data.sound, haptic: this.data.haptic });
     } catch (e) {}
   },
 
+  noop() {},
+
+  onSettings() {
+    this.onBoardTouchCancel();
+    this._stopPlayback();
+    this.setData({ settingsOpen: !this.data.settingsOpen });
+  },
+
+  onPreference(e) {
+    const key = e.currentTarget.dataset.key;
+    if (key !== 'sound' && key !== 'haptic') return;
+    this.setData({ [key]: !this.data[key] });
+    this.savePrefs();
+    if (key === 'sound' && this.data.sound) this.playPlaceSound();
+    if (key === 'haptic') this.vibrate('light');
+  },
+
+  vibrate(type) {
+    if (!this.data.haptic || !wx.vibrateShort) return;
+    try { wx.vibrateShort({ type, fail: this.noop }); } catch (e) {}
+  },
+
   onToggleConfirm() {
-    this._ghost = null;
+    this._clearSelection();
     this.setData({ confirmMode: !this.data.confirmMode, ghostTip: '' });
     this.savePrefs();
   },
@@ -477,17 +596,25 @@ Page({
   // ── 提示(本地 / 人机):用困难档 AI 替当前一方想一步 ─────────
   onHint() {
     const d = this.data;
-    if (d.mode === 'online' || d.winner || d.reviewMode) return;
+    if (d.mode === 'online' || !this._canAim() || this._hint) return;
     if (d.isAiMode && d.currentPlayer === 'white') return;
     if (d.hintLeft <= 0) {
       wx.showToast({ title: '本局提示已用完', icon: 'none' });
       return;
     }
-    const move = chooseMove(d.board, d.currentPlayer, 'hard', { budgetMs: 400 });
+    const move = chooseMove(d.board, d.currentPlayer, 'hard', { budgetMs: 170 });
     if (!move) return;
     this._hint = { r: move.r, c: move.c };
     this._ghost = null;
-    this.setData({ hintLeft: d.hintLeft - 1, ghostTip: `提示:${LETTERS[move.c]}${d.boardSize - move.r}` });
+    const reason = explainMove(d.board, d.currentPlayer, move);
+    this.setData({ hintLeft: d.hintLeft - 1, ghostTip: position(move.r, move.c) + ' · ' + reason });
+  },
+
+  onUseHint() {
+    if (!this._hint || !this._canAim()) return;
+    this._ghost = { ...this._hint, color: this.data.currentPlayer };
+    this._hint = null;
+    this.setData({ ghostTip: '' });
   },
 
   // ── 复盘 ────────────────────────────────────────────────
@@ -499,7 +626,33 @@ Page({
     this.setData({ showResult: false, reviewMode: true, reviewTotal: total, reviewStep: total, ghostTip: '' });
   },
 
+  _stopPlayback() {
+    clearInterval(this._playTimer);
+    this._playTimer = null;
+    if (this.data.playingBack) this.setData({ playingBack: false });
+  },
+
+  onPlayback() {
+    const d = this.data;
+    if (!d.reviewMode || !d.reviewTotal) return;
+    if (d.playingBack) { this._stopPlayback(); return; }
+    this.setData({ playingBack: true, reviewStep: d.reviewStep === d.reviewTotal ? 0 : d.reviewStep });
+    this._playTimer = setInterval(() => {
+      const { reviewStep, reviewTotal, reviewMode } = this.data;
+      if (!reviewMode || reviewStep >= reviewTotal) { this._stopPlayback(); return; }
+      this.setData({ reviewStep: reviewStep + 1 });
+      this.playPlaceSound();
+      if (reviewStep + 1 === reviewTotal) this._stopPlayback();
+    }, 700);
+  },
+
+  onSeek(e) {
+    this._stopPlayback();
+    this.setData({ reviewStep: Math.max(0, Math.min(this.data.reviewTotal, Number(e.detail.value))) });
+  },
+
   onReviewStep(e) {
+    this._stopPlayback();
     const d = this.data;
     const act = e.currentTarget.dataset.act;
     let step = d.reviewStep;
@@ -511,6 +664,7 @@ Page({
   },
 
   onReviewExit() {
+    this._stopPlayback();
     this.setData({ reviewMode: false, showResult: true });
   },
 
@@ -528,6 +682,7 @@ Page({
 
   // 胜利小旋律(Web Audio 合成,不支持时静默)
   playWinSound(isWin) {
+    if (!this.data.sound || !this.isPageActive) return;
     try {
       const ac = wx.createWebAudioContext ? wx.createWebAudioContext() : null;
       if (!ac) return;
@@ -576,15 +731,12 @@ Page({
     if (this.lastWinnerNotice === noticeKey) return;
     this.lastWinnerNotice = noticeKey;
 
-    const moveCount = this.data.mode === 'online'
-      ? (this.data.roomInfo && this.data.roomInfo.moveHistory ? this.data.roomInfo.moveHistory.length : 0)
-      : (this.data.moveHistory || []).length;
+    const moveCount = this.getHistory().length;
     let sub = moveCount ? `共落子 ${moveCount} 步` : '';
-    this._ghost = null;
-    this._hint = null;
-
+    this._clearSelection();
+    this.vibrate('medium');
     if (winner === 'draw') {
-      this.setData({ showResult: true, resultTitle: '平局', resultSub: sub, resultIsWin: false, resultIcon: '', canReview: moveCount > 0, ghostTip: '' });
+      this.setData({ showResult: true, resultTitle: '平局', resultSub: sub, canReview: moveCount > 0, ghostTip: '' });
       return;
     }
 
@@ -608,12 +760,10 @@ Page({
     }
     this.playWinSound(isWin);
 
-    // 先让连五金线亮一会儿,再弹结果
-    this.setData({ ghostTip: '', canReview: moveCount > 0 });
-    setTimeout(() => {
-      if (this.data.winner !== winner) return;   // 期间悔棋 / 重开了
-      this.setData({ showResult: true, resultTitle: title, resultSub: sub, resultIsWin: isWin, resultIcon: '' });
-    }, 900);
+    this.setData({
+      ghostTip: '', canReview: moveCount > 0, showResult: true, resultTitle: title,
+      resultSub: sub
+    });
   },
 
   findWinCells(board, winner) {
@@ -644,8 +794,8 @@ Page({
   },
 
   onResultRestart() {
-    this.setData({ showResult: false, reviewMode: false });
     if (this.data.mode === 'online') {
+      if (!this.data.myColor) return;
       this.restartOnlineGame();
       return;
     }
@@ -655,7 +805,7 @@ Page({
   // 终局后同房间直接重开（不需要对方确认，对方通过同步自动进入新局）
   async restartOnlineGame() {
     try {
-      wx.showLoading({ title: '开始新一局...' });
+      wx.showLoading({ title: '开始新一局...', mask: true });
       const result = await wx.cloud.callFunction({
         name: 'quickstartFunctions',
         data: {
@@ -779,11 +929,16 @@ Page({
   },
 
   resetOnlineGameState(room) {
+    this._stopPlayback();
+    this._clearSelection();
+    clearTimeout(this._flipTimer);
     this.lastWinnerNotice = null;
     this.pendingMove = null;
     this.setData({
       roomInfo: room,
       board: room.board,
+      isFlipping: false,
+      ghostTip: '',
       currentPlayer: 'black',
       winner: null,
       status: 'playing',
@@ -803,16 +958,21 @@ Page({
     this.startRoomPolling();
   },
 
+  backToHall() {
+    if (getCurrentPages().length > 1) wx.navigateBack();
+    else wx.redirectTo({ url: '/pages/online/index' });
+  },
+
   onResultLeave() {
     this.setData({ showResult: false });
     if (this.data.mode === 'online') {
       this.closeRoom();
     }
-    wx.navigateBack();
+    this.backToHall();
   },
 
   playPlaceSound() {
-    if (!this.audioContext) return;
+    if (!this.data.sound || !this.isPageActive || !this.audioContext) return;
     try {
       this.audioContext.stop();
       this.audioContext.play();
@@ -822,7 +982,7 @@ Page({
   },
 
   playOpponentSound() {
-    if (!this.opponentAudioContext) return;
+    if (!this.data.sound || !this.isPageActive || !this.opponentAudioContext) return;
     try {
       this.opponentAudioContext.stop();
       this.opponentAudioContext.play();
@@ -925,6 +1085,7 @@ Page({
         return;
       }
 
+      this.setData({ myColor: 'white' });
       wx.showToast({ title: '已加入房间，你执白棋', icon: 'none' });
 
       const refreshResult = await wx.cloud.callFunction({
@@ -940,38 +1101,6 @@ Page({
     } catch (e) {
       wx.hideLoading();
       wx.showToast({ title: '网络错误', icon: 'none' });
-    }
-  },
-
-  promptInvite() {
-    if (!this.data.roomId) return;
-    wx.showModal({
-      title: '邀请好友',
-      content: '房间已创建，是否立即邀请好友加入？',
-      confirmText: '邀请好友',
-      cancelText: '稍后',
-      success: (res) => {
-        if (res.confirm) {
-          this.onInviteFriend();
-        }
-      }
-    });
-  },
-
-  onInviteFriend() {
-    if (!this.data.roomId) return;
-    const roomName = this.data.roomName ||
-      (this.data.roomInfo && this.data.roomInfo.name) ||
-      '联机房间';
-    const path = `/pages/gomoku/index?roomId=${this.data.roomId}&mode=online&invite=1&roomName=${encodeURIComponent(roomName)}`;
-    if (wx.shareAppMessage) {
-      wx.shareAppMessage({
-        title: `加入房间：${roomName}`,
-        path
-      });
-    } else {
-      wx.showShareMenu({ withShareTicket: false });
-      wx.showToast({ title: '请使用右上角分享', icon: 'none' });
     }
   },
 
@@ -992,7 +1121,7 @@ Page({
   },
 
   startRoomWatch() {
-    if (this.roomWatcher || !this.data.roomId) return;
+    if (!this.isPageActive || this.roomWatcher || !this.data.roomId) return;
     const db = wx.cloud.database();
     this.clearWatchRetry();
     this.roomWatcher = db.collection('gameRooms')
@@ -1032,7 +1161,7 @@ Page({
   },
 
   startRoomPolling() {
-    if (this.roomPollTimer || !this.data.roomId) return;
+    if (!this.isPageActive || this.roomPollTimer || !this.data.roomId) return;
     this.roomPollTimer = setInterval(() => {
       if (!this.isPageActive) return;
       this.pollRoomInfo();
@@ -1099,6 +1228,10 @@ Page({
   },
 
   applyRoomUpdate(room) {
+    if (!room || this._disposed || this.data.hasClosedRoom) return;
+    const previous = this.data.roomInfo;
+    if (previous && previous.lastActionAt && room.lastActionAt &&
+        new Date(room.lastActionAt).getTime() < new Date(previous.lastActionAt).getTime()) return;
     const prevWinner = this.data.winner;
     const undoState = this.getOnlineUndoState(room, this.data.myColor);
     const pendingMove = this.pendingMove;
@@ -1110,7 +1243,7 @@ Page({
       room.board[pendingMove.row] &&
       room.board[pendingMove.row][pendingMove.col] === pendingMove.player;
 
-    if (hasPendingMove && !serverHasPendingMove) {
+    if (hasPendingMove && !serverHasPendingMove && room.status === 'playing' && Date.now() - pendingMove.ts < 6000) {
       const partialUpdates = {
         roomInfo: room,
         roomName: room.name || this.data.roomName,
@@ -1131,11 +1264,9 @@ Page({
       return;
     }
 
-    if (serverHasPendingMove) {
-      this.pendingMove = null;
-    }
+    if (hasPendingMove) this.pendingMove = null;
 
-    const canPlay = room.currentPlayer === this.data.myColor && room.status === 'playing';
+    const canPlay = !!this.data.myColor && room.currentPlayer === this.data.myColor && room.status === 'playing';
     const updates = {
       roomInfo: room,
       roomName: room.name || this.data.roomName,
@@ -1175,8 +1306,8 @@ Page({
         changes.forEach(({ r, c }) => {
           updates[`board[${r}][${c}]`] = nextBoard[r][c];
         });
-      } else {
-        hasBoardChange = changes.length > 0;
+      } else if (changes.length > 3) {
+        hasBoardChange = true;
         updates.board = nextBoard;
       }
     } else {
@@ -1195,6 +1326,11 @@ Page({
     const isRematch = room.lastActionType === 'restart' && room.status === 'playing' &&
       ((prevWinner && !room.winner) || (prevHistoryLen > 0 && history.length === 0));
     if (isRematch) {
+      this._stopPlayback();
+      this._clearSelection();
+      clearTimeout(this._flipTimer);
+      updates.isFlipping = false;
+      updates.ghostTip = '';
       this.lastWinnerNotice = null;
       this.pendingMove = null;
       updates.showResult = false;
@@ -1221,9 +1357,7 @@ Page({
           canPlay: false,
           showResult: true,
           resultTitle: '本局作废',
-          resultSub: byMe ? '你掀翻了棋盘 ┻━┻' : '对方掀翻了棋盘 ┻━┻',
-          resultIsWin: false,
-          resultIcon: '🫳'
+          resultSub: byMe ? '你掀翻了棋盘 ┻━┻' : '对方掀翻了棋盘 ┻━┻'
         });
       });
     }
@@ -1252,18 +1386,7 @@ Page({
   },
 
   async onCellTap(row, col) {
-    if (this.data.winner || this.data.reviewMode || this.data.isFlipping) return;
-
-    if (this.data.mode === 'online') {
-      if (!this.data.canPlay) {
-        wx.showToast({ title: '不是你的回合', icon: 'none' });
-        return;
-      }
-    }
-
-    // Block tap during AI's turn
-    if (this.data.isAiMode && this.data.currentPlayer === 'white') return;
-
+    if (!this._canAim()) return;
     const board = this.data.board;
 
     if (!board[row] || board[row][col] !== '') return;
@@ -1273,13 +1396,15 @@ Page({
       const g = this._ghost;
       if (!g || g.r !== row || g.c !== col) {
         this._ghost = { r: row, c: col, color: this.data.currentPlayer };
-        try { wx.vibrateShort({ type: 'light' }); } catch (e) {}
-        this.setData({ ghostTip: `${LETTERS[col]}${this.data.boardSize - row} · 点「落子」确认` });
+        this._hint = null;
+        this.vibrate('light');
+        this.setData({ ghostTip: '' });
         return;
       }
     }
     this._ghost = null;
     this._hint = null;
+    this.vibrate('light');
     if (this.data.ghostTip) this.setData({ ghostTip: '' });
 
     if (this.data.mode === 'online') {
@@ -1296,9 +1421,7 @@ Page({
     board[row][col] = player;
     moveHistory.push({ row, col, player });
 
-    const canUndo = this.data.isAiMode
-      ? player === 'black'  // AI模式：只有你刚落子（AI未响应）时可悔棋
-      : moveHistory.length > 0;
+    const canUndo = moveHistory.length > 0;
     this.setData({
       board,
       currentPlayer: player === 'black' ? 'white' : 'black',
@@ -1306,10 +1429,11 @@ Page({
       canUndo,
       lastMoveKey: `${row}-${col}`
     });
-    this.playPlaceSound();
+    if (this.data.isAiMode && player === 'white') this.playOpponentSound();
+    else this.playPlaceSound();
 
     if (this.checkWinner(board, row, col)) {
-      this.setData({ winner: board[row][col] });
+      this.setData({ winner: board[row][col], canUndo: false });
       this.notifyWinner(board[row][col]);
       return;
     }
@@ -1317,25 +1441,24 @@ Page({
     // 平局检测：棋盘落满且无人获胜
     const isFull = board.every(r => r.every(cell => cell !== ''));
     if (isFull) {
-      this.setData({ winner: 'draw' });
+      this.setData({ winner: 'draw', canUndo: false });
       this.notifyWinner('draw');
       return;
     }
 
-    // 玩家(黑)落子后轮到电脑
-    if (this.data.isAiMode && player === 'black') {
-      const [min, max] = THINK_MS[this.data.aiDifficulty] || THINK_MS.medium;
-      const delay = min + Math.random() * (max - min);
-      setTimeout(() => {
-        if (!this.data.winner && this.data.currentPlayer === 'white') this.makeAiMove();
-      }, delay);
-    }
+    if (this.data.isAiMode && player === 'black') this.scheduleAi();
+  },
+
+  scheduleAi() {
+    clearTimeout(this._aiTimer);
+    const [min, max] = THINK_MS[this.data.aiDifficulty] || THINK_MS.medium;
+    this._aiTimer = setTimeout(() => this.makeAiMove(), min + Math.random() * (max - min));
   },
 
   makeAiMove() {
-    const { board, aiDifficulty, winner } = this.data;
-    if (winner) return;
-    const move = chooseMove(board, 'white', aiDifficulty, { budgetMs: 800 });
+    const { board, aiDifficulty, winner, currentPlayer } = this.data;
+    if (!this.isPageActive || winner || currentPlayer !== 'white' || !this.data.isAiMode) return;
+    const move = chooseMove(board, 'white', aiDifficulty, { budgetMs: 450 });
     if (move) this.makeLocalMove(move.r, move.c);
   },
 
@@ -1348,7 +1471,8 @@ Page({
     const prevLastMoveKey = this.data.lastMoveKey;
     const nextPlayer = prevCurrentPlayer === 'black' ? 'white' : 'black';
     const boardPath = `board[${row}][${col}]`;
-    this.pendingMove = { row, col, player: prevCurrentPlayer, ts: Date.now() };
+    const pending = { row, col, player: prevCurrentPlayer, ts: Date.now() };
+    this.pendingMove = pending;
 
     this.setData({
       [boardPath]: prevCurrentPlayer,
@@ -1370,7 +1494,8 @@ Page({
         }
       });
 
-      if (result.result.success) {
+      if (this.pendingMove !== pending) return;
+      if (result && result.result && result.result.success) {
         this.setData({
           currentPlayer: result.result.currentPlayer,
           winner: result.result.winner,
@@ -1391,11 +1516,12 @@ Page({
           lastMoveKey: prevLastMoveKey
         });
         wx.showToast({
-          title: result.result.errMsg || '落子失败',
+          title: (result && result.result && result.result.errMsg) || '落子失败',
           icon: 'none'
         });
       }
     } catch (e) {
+      if (this.pendingMove !== pending) return;
       console.error('在线落子失败', e);
       this.pendingMove = null;
       this.setData({
@@ -1447,6 +1573,7 @@ Page({
 
   // ── 掀翻棋盘 ──────────────────────────────────────────
   onFlipTable() {
+    this.setData({ settingsOpen: false });
     if (this.data.isFlipping) return;
     if (this.data.winner) {
       wx.showToast({ title: '对局已结束', icon: 'none' });
@@ -1482,9 +1609,7 @@ Page({
       this.setData({
         showResult: true,
         resultTitle: '本局作废',
-        resultSub: '你掀翻了棋盘 ┻━┻',
-        resultIsWin: false,
-        resultIcon: '🫳'
+        resultSub: '你掀翻了棋盘 ┻━┻'
       });
     });
   },
@@ -1515,9 +1640,7 @@ Page({
           canPlay: false,
           showResult: true,
           resultTitle: '本局作废',
-          resultSub: '你掀翻了棋盘 ┻━┻',
-          resultIsWin: false,
-          resultIcon: '🫳'
+          resultSub: '你掀翻了棋盘 ┻━┻'
         });
       });
     } catch (e) {
@@ -1527,9 +1650,11 @@ Page({
 
   playFlipAnimation(done) {
     this.setData({ isFlipping: true });
-    try { wx.vibrateLong(); } catch (e) {}
-    this.playFlipSound();
-    setTimeout(() => {
+    this._clearSelection();
+    this.vibrate('heavy');
+    if (this.data.sound) this.playFlipSound();
+    clearTimeout(this._flipTimer);
+    this._flipTimer = setTimeout(() => {
       this.setData({ isFlipping: false });
       if (done) done();
     }, 1150);
@@ -1598,6 +1723,7 @@ Page({
   },
 
   async onUndo() {
+    if (this.data.winner || this.data.reviewMode || this.data.isFlipping || this.data.showResult) return;
     if (this.data.mode === 'online') {
       if (!this.data.roomId) return;
       if (this.data.winner) {
@@ -1670,29 +1796,20 @@ Page({
       return;
     }
 
-    // 掀翻作废的对局不允许悔棋复活（悔掉制胜一手的正常终局除外）
-    if (this.data.winner === 'flipped') {
-      wx.showToast({ title: '本局已作废', icon: 'none' });
-      return;
-    }
-
-    const moveHistory = (this.data.moveHistory || []).slice();
-    if (!moveHistory.length) {
-      wx.showToast({ title: '暂无可悔棋', icon: 'none' });
-      return;
-    }
-
-    const board = this.data.board.map(rowItem => [...rowItem]);
+    const moveHistory = this.data.moveHistory.slice();
+    if (!moveHistory.length) return;
+    clearTimeout(this._aiTimer);
+    this._clearSelection();
+    const board = this.data.board.map(line => line.slice());
+    // 人机总是退回到玩家落子前。电脑尚未回应时只需撤回黑子。
     const lastMove = moveHistory.pop();
     board[lastMove.row][lastMove.col] = '';
-
-    const lastInHistory = moveHistory[moveHistory.length - 1];
-    const canUndo = this.data.isAiMode
-      ? !!(lastInHistory && lastInHistory.player === 'black')
-      : moveHistory.length > 0;
+    if (this.data.isAiMode && lastMove.player === 'white' && moveHistory.length) {
+      const mine = moveHistory.pop();
+      board[mine.row][mine.col] = '';
+    }
+    const canUndo = moveHistory.length > 0;
     const prevMove = moveHistory[moveHistory.length - 1];
-    this._ghost = null;
-    this._hint = null;
     this.setData({
       ghostTip: '',
       canReview: false,
@@ -1727,6 +1844,7 @@ Page({
   },
 
   onLeaveRoom() {
+    if (!this.data.myColor) { this.backToHall(); return; }
     wx.showModal({
       title: '离开房间',
       content: '确定要离开当前房间吗？离开后房间将被关闭。',
@@ -1735,7 +1853,7 @@ Page({
       success: (res) => {
         if (res.confirm) {
           this.closeRoom();
-          wx.navigateBack();
+          this.backToHall();
         }
       }
     });
@@ -1751,16 +1869,16 @@ Page({
       content: '对方已离开，房间已关闭',
       showCancel: false,
       success: () => {
-        wx.navigateBack();
+        this.backToHall();
       }
     });
   },
 
   closeRoom() {
     if (this.data.hasClosedRoom) return;
-    if (this.data.mode !== 'online' || !this.data.roomId) return;
+    if (this.data.mode !== 'online' || !this.data.roomId || !this.data.myColor) return;
 
-    this.data.hasClosedRoom = true;
+    this.setData({ hasClosedRoom: true });
     wx.setStorageSync('pendingCloseRoomId', this.data.roomId);
 
     wx.cloud.callFunction({

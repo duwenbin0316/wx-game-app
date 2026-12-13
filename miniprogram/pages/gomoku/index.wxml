@@ -1,107 +1,109 @@
-﻿<view class="wood-bg container">
-  <view class="wood-plate game-header">
-    <view class="header-top">
-      <view class="header-slot header-left">
-        <text class="mode-pill">{{mode === 'online' ? (myColor === 'black' ? '你是：黑棋' : '你是：白棋') : (isAiMode ? '人机对战' : '本地对战')}}</text>
+<view class="paper table {{compact ? 'compact' : ''}}">
+  <canvas type="2d" id="landscape" class="scenery"></canvas>
+  <view class="fog"></view>
+  <view class="topbar">
+    <view class="mode"><view class="stamp"></view>{{mode === 'online' ? (myColor ? (myColor === 'black' ? '联机 · 执黑' : '联机 · 执白') : '联机对弈') : (isAiMode ? '人机对弈' : '同屏双人')}}</view>
+    <view class="settings" bindtap="onSettings" hover-class="pressed">对局设置<view class="dots"></view></view>
+  </view>
+  <view class="players">
+    <view class="seat {{activeSide === 'black' ? 'active' : ''}}">
+      <view class="portrait">
+        <image class="avatar" src="/images/shinnosuke.png" mode="aspectFit"/>
+        <view class="pearl"></view>
       </view>
-      <view class="header-slot header-right">
-        <text class="status-text {{winner ? 'finished' : (mode === 'online' ? (canPlay ? 'your-turn' : 'waiting') : (isAiMode ? (currentPlayer === 'black' ? 'your-turn' : 'waiting') : ''))}}">{{mode === 'online' ? (winner ? '对局结束' : (canPlay ? '轮到你了' : '等待对手下棋...')) : (isAiMode ? (winner ? '对局结束' : (currentPlayer === 'black' ? '你的回合' : '电脑思考中...')) : '自由对弈')}}</text>
-      </view>
+      <text class="nickname">{{blackName}}</text>
     </view>
-
-    <view class="players-row">
-      <!-- 小新 / 黑棋 -->
-      <view class="player-slot {{currentPlayer === 'black' ? 'active' : 'inactive'}}">
-        <view class="char-frame {{currentPlayer === 'black' ? 'char-active' : ''}}">
-          <image class="char-img" src="/images/shinnosuke.png" mode="aspectFit"/>
-        </view>
-        <text class="player-name">{{blackName}}</text>
+    <view class="center">
+      <text class="ink-font turn">{{turnText}}</text>
+      <text class="step">{{reviewMode ? reviewStep + ' / ' + reviewTotal + ' 手' : (winner || showResult ? '共 ' + moveCount + ' 手' : '第 ' + (moveCount + 1) + ' 手')}}</text>
+    </view>
+    <view class="seat {{activeSide === 'white' ? 'active' : ''}}">
+      <view class="portrait">
+        <image class="avatar" src="/images/boo.png" mode="aspectFit"/>
+        <view class="pearl white"></view>
       </view>
-
-      <!-- 中间：棋子 + VS -->
-      <view class="vs-block">
-        <view class="pieces-row">
-          <view class="chess-piece black {{currentPlayer === 'black' ? 'active' : ''}}"></view>
-          <text class="vs-text">VS</text>
-          <view class="chess-piece white {{currentPlayer === 'white' ? 'active' : ''}}"></view>
-        </view>
-        <text class="move-count">第 {{(mode === 'online' ? (roomInfo.moveHistory.length || 0) : moveHistory.length) + (winner ? 0 : 1)}} 手</text>
-      </view>
-
-      <!-- 左卫门 / 白棋 -->
-      <view class="player-slot {{currentPlayer === 'white' ? 'active' : 'inactive'}}">
-        <view class="char-frame {{currentPlayer === 'white' ? 'char-active' : ''}}">
-          <image class="char-img" src="/images/boo.png" mode="aspectFit"/>
-        </view>
-        <text class="player-name">{{whiteName}}</text>
-      </view>
+      <text class="nickname">{{whiteName}}</text>
     </view>
   </view>
 
-  <!-- 棋盘:Canvas 绘制(木纹、棋子、落子动画、连五金线) -->
   <view class="game-board {{isFlipping ? 'flipping' : ''}}">
     <canvas type="2d" id="board-canvas" class="board-canvas"
-            bindtouchstart="onBoardTouchStart"
-            catchtouchmove="onBoardTouchMove"
-            bindtouchend="onBoardTouchEnd"
-            bindtouchcancel="onBoardTouchCancel"></canvas>
+            bindtouchstart="onBoardTouchStart" catchtouchmove="onBoardTouchMove"
+            bindtouchend="onBoardTouchEnd" bindtouchcancel="onBoardTouchCancel"></canvas>
   </view>
-
-  <!-- 有预落子时:大号"落子"/"取消",不用再去点那个小小的交叉点 -->
-  <view class="board-bar ghost-bar" wx:if="{{ghostLabel && !reviewMode}}">
-    <view class="wood-key ghost-cancel" bindtap="onGhostCancel">取消</view>
-    <view class="wood-key wood-key-red ghost-confirm" bindtap="onGhostConfirm">落子 {{ghostLabel}}</view>
-  </view>
-  <view class="board-bar" wx:else>
-    <text class="board-tip {{ghostTip ? 'tip-on' : ''}}">{{reviewMode ? '复盘中 · 第 ' + reviewStep + ' / ' + reviewTotal + ' 手' : (ghostTip || (confirmMode ? '按住拖动瞄准,松手预览' : '按住拖动瞄准,松手落子'))}}</text>
-    <view class="toggle-row">
-      <view class="wood-key toggle {{confirmMode ? 'toggle-on' : ''}}" bindtap="onToggleConfirm">落子确认</view>
-      <view class="wood-key toggle {{showNumbers ? 'toggle-on' : ''}}" bindtap="onToggleNumbers">手数</view>
+  <view class="panel">
+    <view class="bar" wx:if="{{roomError}}">
+      <view class="plain" bindtap="backToHall">回大厅</view>
+      <view class="action confirm" bindtap="initOnlineGame" hover-class="pressed">重新连接</view>
     </view>
-  </view>
-
-  <!-- 复盘控制条 -->
-  <view class="review-bar" wx:if="{{reviewMode}}">
-    <view class="wood-key rv-btn" data-act="first" bindtap="onReviewStep">|◀</view>
-    <view class="wood-key rv-btn" data-act="prev" bindtap="onReviewStep">◀</view>
-    <text class="rv-step">{{reviewStep}} / {{reviewTotal}}</text>
-    <view class="wood-key rv-btn" data-act="next" bindtap="onReviewStep">▶</view>
-    <view class="wood-key rv-btn" data-act="last" bindtap="onReviewStep">▶|</view>
-    <view class="wood-key wood-key-red rv-btn" bindtap="onReviewExit">退出</view>
-  </view>
-
-  <view class="game-controls" wx:else>
-    <view wx:if="{{mode === 'online'}}" class="wood-key ctrl-btn" bindtap="onLeaveRoom">离开</view>
-    <view class="wood-key ctrl-btn {{canUndo ? '' : 'wood-key-disabled'}}" bindtap="onUndo">
-      悔棋<text wx:if="{{mode === 'online'}}">({{undoLeft}})</text>
-    </view>
-    <view wx:if="{{mode !== 'online'}}" class="wood-key ctrl-btn hint-btn {{hintLeft > 0 && !winner ? '' : 'wood-key-disabled'}}" bindtap="onHint">提示({{hintLeft}})</view>
-    <view class="wood-key ctrl-btn flip-btn" bindtap="onFlipTable">掀桌</view>
-    <view class="wood-key wood-key-red ctrl-btn" bindtap="onRestart">重开</view>
-  </view>
-
-  <!-- 掀桌横幅 -->
-  <view class="flip-banner" wx:if="{{isFlipping}}">(╯°□°)╯︵ ┻━┻</view>
-
-  <!-- 结果覆盖层 -->
-  <view class="overlay result-mask" wx:if="{{showResult}}">
-    <view class="plaque">
-      <view class="nail nail-tl"></view>
-      <view class="nail nail-tr"></view>
-      <view class="nail nail-bl"></view>
-      <view class="nail nail-br"></view>
-      <view class="plaque-head">
-        <text class="plaque-title">{{resultIsWin ? '胜利' : '对局结束'}}</text>
+    <block wx:elif="{{reviewMode}}">
+      <view class="bar review-progress">
+        <text class="notation">{{lastNotation || '开局'}}</text>
+        <slider class="timeline" min="0" max="{{reviewTotal}}" step="1" value="{{reviewStep}}"
+                block-size="20" activeColor="#226456" backgroundColor="#d7c9ac" block-color="#225c4e" bindchange="onSeek"/>
+        <view class="plain exit" bindtap="onReviewExit" hover-class="pressed">退出</view>
       </view>
-      <view class="plaque-body">
-        <view class="result-icon">{{resultIcon ? resultIcon : (resultIsWin ? '🏆' : '🎯')}}</view>
-        <text class="result-title">{{resultTitle}}</text>
-        <text class="plaque-hint">{{resultSub}}</text>
-        <view class="btn-col btn-col-gap">
-          <view class="wbtn wbtn-primary" bindtap="onResultRestart">再来一局</view>
-          <view wx:if="{{canReview}}" class="wbtn" bindtap="onReview">复盘</view>
-          <view class="wbtn" bindtap="onResultLeave">返回大厅</view>
+      <view class="actions keys">
+        <view class="choice" bindtap="onReviewStep" data-act="first" hover-class="pressed">开局</view>
+        <view class="choice" bindtap="onReviewStep" data-act="prev" hover-class="pressed" aria-label="上一步">‹</view>
+        <view class="action" bindtap="onPlayback" hover-class="pressed">{{playingBack ? '暂停' : '播放'}}</view>
+        <view class="choice" bindtap="onReviewStep" data-act="next" hover-class="pressed" aria-label="下一步">›</view>
+        <view class="choice" bindtap="onReviewStep" data-act="last" hover-class="pressed">终局</view>
+      </view>
+    </block>
+    <block wx:elif="{{showResult}}">
+      <view class="bar result">
+        <text class="ink-font verdict">{{resultTitle}}</text>
+        <text class="sub">{{resultSub}}</text>
+      </view>
+      <view class="actions keys">
+        <view class="choice" bindtap="onResultLeave" hover-class="pressed">回大厅</view>
+        <view wx:if="{{canReview}}" class="choice" bindtap="onReview" hover-class="pressed">复盘</view>
+        <view wx:if="{{mode !== 'online' || myColor}}" class="action" bindtap="onResultRestart" hover-class="pressed">再来一局</view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="bar" wx:if="{{status === 'waiting'}}">
+        <text class="sub">好友加入后自动开局</text>
+        <button class="action invite" open-type="share">邀请好友</button>
+      </view>
+      <view class="bar" wx:elif="{{ghostLabel}}">
+        <view class="plain cancel" bindtap="onGhostCancel" hover-class="pressed">取消</view>
+        <view class="action confirm" bindtap="onGhostConfirm" hover-class="pressed">
+          <view class="pearl {{currentPlayer}}"></view>落子　{{ghostLabel}}
         </view>
+      </view>
+      <view class="bar" wx:elif="{{ghostTip}}">
+        <text class="advice">{{ghostTip}}</text>
+        <view class="choice use-hint" bindtap="onUseHint" hover-class="pressed">选中</view>
+      </view>
+      <view class="bar" wx:else>
+        <text class="sub">{{lastNotation ? '上一手　' + lastNotation : (confirmMode ? '轻点选位，长按放大' : '长按瞄准，松手落子')}}</text>
+        <view class="quick" bindtap="onToggleConfirm" hover-class="pressed">
+          落子确认<view class="track {{confirmMode ? 'enabled' : ''}}"><view></view></view>
+        </view>
+      </view>
+      <view class="actions keys">
+        <view class="choice {{canUndo && !winner ? '' : 'dim'}}" bindtap="onUndo" hover-class="pressed">悔棋<text class="badge" wx:if="{{mode === 'online'}}">{{undoLeft}}</text></view>
+        <view wx:if="{{mode === 'online'}}" class="choice" bindtap="onLeaveRoom" hover-class="pressed">离开</view>
+        <view wx:else class="choice {{hintLeft && !winner && (!isAiMode || currentPlayer === 'black') ? '' : 'dim'}}" bindtap="onHint" hover-class="pressed">提示<text class="badge">{{hintLeft}}</text></view>
+        <view class="{{showNumbers ? 'action' : 'choice'}}" bindtap="onToggleNumbers" hover-class="pressed">手数</view>
+        <view wx:if="{{mode !== 'online' || myColor}}" class="choice red" bindtap="onRestart" hover-class="pressed">重开</view>
+      </view>
+    </block>
+  </view>
+  <view class="flip-banner" wx:if="{{isFlipping}}">(╯°□°)╯︵ ┻━┻</view>
+  <view class="scrim" wx:if="{{settingsOpen}}" bindtap="onSettings" catchtouchmove="noop">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-title ink-font">对局设置</view>
+      <view class="setting" bindtap="onToggleConfirm">落子前确认<view class="track {{confirmMode ? 'enabled' : ''}}"><view></view></view></view>
+      <view class="setting" bindtap="onToggleNumbers">显示手数<view class="track {{showNumbers ? 'enabled' : ''}}"><view></view></view></view>
+      <view class="setting" bindtap="onPreference" data-key="sound">音效<view class="track {{sound ? 'enabled' : ''}}"><view></view></view></view>
+      <view class="setting" bindtap="onPreference" data-key="haptic">触感反馈<view class="track {{haptic ? 'enabled' : ''}}"><view></view></view></view>
+      <view class="help">长按放大，拖出棋盘可取消。红点标记上一手。横、竖、斜向连成五子或以上即胜。</view>
+      <view class="actions">
+        <view wx:if="{{!winner && !reviewMode && !showResult && status !== 'waiting' && (mode !== 'online' || myColor)}}" class="choice red" bindtap="onFlipTable" hover-class="pressed">掀桌</view>
+        <view class="action" bindtap="onSettings" hover-class="pressed">完成</view>
       </view>
     </view>
   </view>

@@ -1,41 +1,50 @@
-﻿Page({
+﻿const { paintScene } = require('../../utils/gomoku-scene');
+
+const LEVELS = [
+  { id: 'easy', name: '简单', detail: '轻松练手', stones: ['black'] },
+  { id: 'medium', name: '普通', detail: '攻守兼备', stones: ['black', 'white'] },
+  { id: 'hard', name: '困难', detail: '深度计算', stones: ['black', 'white', 'slate'] }
+];
+
+Page({
   data: {
     rooms: [],
     loading: false,
     userInfo: null,
     showRoomNameModal: false,
-    showLocalModal: false,
     roomNameInput: '',
-    version: 'dev'
+    levels: LEVELS,
+    roomError: false
   },
 
-  onLoad() {
-    this.loadRoomList();
+  onReady() {
+    paintScene(this, true);
   },
 
-  onLocalGame() {
-    this.setData({ showLocalModal: true });
-  },
-
-  onCancelLocalModal() {
-    this.setData({ showLocalModal: false });
+  onResize() {
+    wx.nextTick(() => paintScene(this, true));
   },
 
   onStartDual() {
-    this.setData({ showLocalModal: false });
     wx.navigateTo({ url: '/pages/gomoku/index' });
   },
 
   onStartAi(e) {
     const difficulty = e.currentTarget.dataset.difficulty;
-    this.setData({ showLocalModal: false });
     wx.navigateTo({ url: `/pages/gomoku/index?ai=1&difficulty=${difficulty}` });
   },
 
   onShow() {
-    // 不再自动关闭待关闭的房间，改为保留房间
-    this.loadRoomList();
+    let record = {};
+    try { record = wx.getStorageSync('gomoku_ai_record') || {}; } catch (e) {}
+    this.setData({
+      levels: LEVELS.map(level => {
+        const stats = record[level.id];
+        return stats ? { ...level, detail: stats.w + ' 胜 ' + stats.l + ' 负' } : level;
+      })
+    });
     this.isPageActive = true;
+    this.loadRoomList();
     this.startRoomWatch();
   },
 
@@ -46,6 +55,7 @@
   },
 
   onUnload() {
+    this._disposed = true;
     this.isPageActive = false;
     this.clearWatchRetry();
     this.stopRoomWatch();
@@ -56,17 +66,6 @@
       title: '联机对战',
       path: '/pages/online/index'
     };
-  },
-
-  async getUserInfo() {
-    try {
-      const userInfo = await wx.getUserProfile({
-        desc: '用于游戏昵称和头像显示'
-      });
-      this.setData({ userInfo: userInfo.userInfo });
-    } catch (e) {
-      console.log('获取用户信息失败', e);
-    }
   },
 
   async ensureUserInfo() {
@@ -81,7 +80,9 @@
   },
 
   async loadRoomList() {
-    this.setData({ loading: true });
+    if (this.data.loading) return;
+    const version = this._roomVersion;
+    this.setData({ loading: true, roomError: false });
 
     try {
       const result = await wx.cloud.callFunction({
@@ -91,43 +92,36 @@
         }
       });
 
-      if (result.result.success) {
-        const rooms = result.result.rooms.map(room => ({
-          ...room,
-          createdAt: this.formatTime(room.createdAt)
-        }));
-        this.setData({ rooms });
-      } else {
-        wx.showToast({
-          title: result.result.errMsg || '获取房间列表失败',
-          icon: 'none'
-        });
-      }
+      if (this._disposed || version !== this._roomVersion) return;
+      if (!result || !result.result || !result.result.success) throw new Error('获取房间列表失败');
+      this.showRooms(result.result.rooms || []);
     } catch (e) {
-      console.error('加载房间列表失败', e);
-      wx.showToast({
-        title: '网络错误',
-        icon: 'none'
-      });
+      if (!this._disposed && version === this._roomVersion) this.setData({ roomError: true });
     } finally {
-      this.setData({ loading: false });
+      if (!this._disposed) this.setData({ loading: false });
     }
   },
 
+  showRooms(list) {
+    const rooms = list.map(room => ({
+      ...room, createdAt: this.formatTime(room.createdAt)
+    }));
+    this.setData({ rooms, roomError: false });
+  },
+
   startRoomWatch() {
-    if (this.roomWatcher) return;
-    const db = wx.cloud.database();
+    if (this.roomWatcher || !wx.cloud || !wx.cloud.database) return;
+    let db;
+    try { db = wx.cloud.database(); } catch (e) { return; }
     this.clearWatchRetry();
     this.roomWatcher = db.collection('gameRooms')
       .where({ status: 'waiting' })
       .orderBy('createdAt', 'desc')
       .watch({
         onChange: (snapshot) => {
-          const rooms = (snapshot.docs || []).map(room => ({
-            ...room,
-            createdAt: this.formatTime(room.createdAt)
-          }));
-          this.setData({ rooms });
+          if (!this.isPageActive) return;
+          this._roomVersion = (this._roomVersion || 0) + 1;
+          this.showRooms(snapshot.docs || []);
         },
         onError: (err) => {
           console.error('房间列表监听失败', err);
@@ -157,14 +151,11 @@
     }
   },
 
-  async onCreateRoom() {
-    const roomName = (this.data.roomNameInput || '').trim();
-    if (!roomName) {
-      this.setData({ showRoomNameModal: true });
-      return;
-    }
-    this.setData({ showRoomNameModal: false });
+  onCreateRoom() {
+    this.setData({ showRoomNameModal: true });
+  },
 
+  async createRoom(roomName) {
     if (!await this.ensureUserInfo()) return;
 
     try {
@@ -181,7 +172,7 @@
 
       wx.hideLoading();
 
-      if (result.result.success) {
+      if (result && result.result && result.result.success) {
         wx.showToast({
           title: '房间创建成功',
           icon: 'success'
@@ -191,11 +182,11 @@
         const createdRoomName = result.result.name || roomName;
         const encodedRoomName = encodeURIComponent(createdRoomName || '');
         wx.navigateTo({
-          url: `/pages/gomoku/index?roomId=${result.result.roomId}&mode=online&roomName=${encodedRoomName}&created=1`
+          url: `/pages/gomoku/index?roomId=${result.result.roomId}&mode=online&roomName=${encodedRoomName}`
         });
       } else {
         wx.showToast({
-          title: result.result.errMsg || '创建房间失败',
+          title: (result && result.result && result.result.errMsg) || '创建房间失败',
           icon: 'none'
         });
       }
@@ -224,7 +215,7 @@
       return;
     }
     this.setData({ showRoomNameModal: false });
-    await this.onCreateRoom();
+    await this.createRoom(roomName);
   },
 
   onModalTap() {
@@ -252,7 +243,7 @@
 
       wx.hideLoading();
 
-      if (result.result.success) {
+      if (result && result.result && result.result.success) {
         wx.showToast({
           title: '加入房间成功',
           icon: 'success'
@@ -263,7 +254,7 @@
         });
       } else {
         wx.showToast({
-          title: result.result.errMsg || '加入房间失败',
+          title: (result && result.result && result.result.errMsg) || '加入房间失败',
           icon: 'none'
         });
       }
