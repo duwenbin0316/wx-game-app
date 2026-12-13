@@ -1,0 +1,48 @@
+miniprogram/pages/online/index.json
+  s_d6ade80ab21bb3::t_5b51350e07c10d 3-5
+miniprogram/utils/gomoku-scene.js
+  s_d6ade80ab21bb3::t_5b51350e07c10d 1-121
+miniprogram/styles/gomoku.wxss
+  s_d6ade80ab21bb3::t_5b51350e07c10d 1-57
+miniprogram/pages/online/index.wxss
+  s_d6ade80ab21bb3::t_85b637ac120a5e 6,10-11
+  s_d6ade80ab21bb3::t_6fd41ba2e603c1 1-5,7-9,12-36
+miniprogram/pages/gomoku/index.wxml
+  s_d6ade80ab21bb3::t_a9c613eefb0142 35-37,39,62,91,105
+  s_d6ade80ab21bb3::t_85b637ac120a5e 1
+  s_d6ade80ab21bb3::t_aae56fcb81c52b 2-12,14,16-23,25,31-32,34,40-61,64-83,86-90,92-104,106-107
+miniprogram/utils/gomoku-board.js
+  s_d6ade80ab21bb3::t_fb4ceb994c4cd9 17-19,31,63-65,86-89,93,111,149-155,171-191,217,219-220,368,370,378,384,405-409,414-416,418-433,440-442,447,460-465,471-485,495,506,509,511-516,553-554,561
+miniprogram/pages/online/index.js
+  s_d6ade80ab21bb3::t_6fd41ba2e603c1 1-9,16-17,20-21,24-25,38-45,47,58,83-85,95-97,99,101,105-111,113,122-124,154-156,158,175,189,218,246,257
+  s_d6ade80ab21bb3::t_a9c613eefb0142 114-115,185
+miniprogram/pages/online/index.wxml
+  s_d6ade80ab21bb3::t_85b637ac120a5e 1
+  s_d6ade80ab21bb3::t_6fd41ba2e603c1 2-6,8-11,13-18,21-23,25,27-29,31-36,38,40-49
+miniprogram/pages/gomoku/index.json
+  s_d6ade80ab21bb3::t_5b51350e07c10d 3-6
+miniprogram/utils/gomoku-ai.js
+  s_d6ade80ab21bb3::t_3359ca3421fd35 254-271
+miniprogram/pages/gomoku/index.wxss
+  s_d6ade80ab21bb3::t_aae56fcb81c52b 1-32,34,36-72
+  s_d6ade80ab21bb3::t_85b637ac120a5e 33,73-79
+miniprogram/pages/gomoku/index.js
+  s_d6ade80ab21bb3::t_3359ca3421fd35 3-13,67-77,89,93-94,119,127-137,142-145,161-165,189-191,203-206,218-224,226-228,278-281,289,303,311,347-349,354-366,369-381,384,402-405,415-416,428,445,451,462,468-469,484,490-495,497,510,512-515,517-520,523,525,537,541,551-553,559,563-584,586,599,605,609-617,629-653,655,667,685,734,736-737,763-764,766,808,932-934,940-941,964-965,975,985,1088,1124,1164,1231-1234,1246,1267,1269,1309-1310,1329-1333,1389,1399-1400,1407,1424,1432-1433,1436,1444,1449-1455,1459-1461,1474-1475,1497-1498,1519,1524,1576,1653-1657,1726,1799-1804,1807-1811,1881
+  s_d6ade80ab21bb3::t_a9c613eefb0142 35,81,109,257-259,282,323,325,330,337,367-368,448,452,475,739,765,798,961-963,971,1360,1401,1612,1643,1847,1856,1872,1879
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "34ad9a8afdbee7bc4dda231ff0e50428e4230f9c",
+  "prompts": {},
+  "sessions": {
+    "s_d6ade80ab21bb3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a78-f2b3-7123-8744-cdf4ab1c6911",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "duwenbin0316 <duwenbin0316@gmail.com>"
+    }
+  }
+}
