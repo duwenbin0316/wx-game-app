@@ -12,6 +12,15 @@
     "pages/game2048/index",
     "pages/skywing/index"
   ],
+  "subpackages": [
+    {
+      "root": "pkg-hk-trip",
+      "name": "hkTrip",
+      "pages": [
+        "pages/index/index"
+      ]
+    }
+  ],
   "window": {
     "backgroundColor": "#F6F6F6",
     "backgroundTextStyle": "light",

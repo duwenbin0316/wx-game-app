@@ -6,6 +6,13 @@ Page({
   data: {
     games: [
       {
+        id: 'hk-trip',
+        icon: '🎆',
+        name: '香港跨年攻略',
+        desc: '12.30–1.3 双人行｜行程 · 实拍 · 清单',
+        url: '/pkg-hk-trip/pages/index/index'
+      },
+      {
         id: 'gomoku',
         icon: '⚫',
         name: '五子棋',
