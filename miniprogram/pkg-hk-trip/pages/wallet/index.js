@@ -5,7 +5,7 @@ const KEY = 'hk_trip_wallet_images_v1';
 function cards(state) {
   const spot = spots.find(s => s.id === state.nyeId) || spots[0];
   return [
-    { id: 'out', kind: '去程航班', code: flights.out.number, date: flights.out.date, title: '去程 · 飞往香港',
+    { id: 'out', kind: '去程航班', code: flights.out.number, date: flights.out.date, title: '飞往香港',
       main: flights.out.time + '  起飞　→　' + flights.out.arrival + '  抵达', note: '预留值机与安检时间，航班信息以航司通知为准。' },
     { id: 'stay', kind: '酒店', code: 'STAY', date: flights.out.date + ' – ' + flights.back.date, title: HOTEL_INFO.cnTitle,
       main: HOTEL_INFO.cnAddress, note: HOTEL_INFO.phoneDisplay + '  ·  ' + HOTEL_INFO.enName, loc: HOTEL_INFO.loc },
@@ -13,10 +13,10 @@ function cards(state) {
       main: spot.planTime + '  计划抵达', note: '开放情况和入场安排以当日公告为准。', loc: spot.loc },
     { id: 'park', kind: '乐园', code: 'HKDL', date: DAYS[2].date, title: '香港迪士尼乐园',
       main: '欣澳换乘迪士尼线', note: '提前核对入园预约，留好两人的门票。' },
-    { id: 'back', kind: '返程航班', code: flights.back.number, date: flights.back.date, title: '返程 · 离开香港',
+    { id: 'back', kind: '返程航班', code: flights.back.number, date: flights.back.date, title: '离开香港',
       main: flights.back.time + '  起飞　→　' + flights.back.arrival + '  抵达', note: '出发前核对航班时间和行李托运要求。' },
     { id: 'car', kind: '停车', code: 'PARK', date: flights.back.date, title: '机场停车',
-      main: state.parkingNote || '尚未记录车位', note: '在第 1 天或锦囊页记录车位，也可以在这里保存车位照片。', loc: T5_PARKING_LOC }
+      main: state.parkingNote || '尚未记录车位', note: '在「更多」里记录车位，或在下方添加照片。', loc: T5_PARKING_LOC }
   ];
 }
 

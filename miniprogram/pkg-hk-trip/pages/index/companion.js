@@ -161,7 +161,8 @@ module.exports = {
     const session = this._session;
     const invite = event && event.target && event.target.dataset && event.target.dataset.invite
       && session.token && !session.paired && session.expires > Date.now();
-    const path = '/pkg-hk-trip/pages/index/index?tab=' + this.data.activeTab;
+    const overview = event && event.target && event.target.dataset && event.target.dataset.overview;
+    const path = '/pkg-hk-trip/pages/index/index?tab=' + (overview || invite ? 'overview' : this.data.activeTab);
     return {
       title: invite ? '一起去香港跨年 · 加入双人行程' : '香港跨年 · 五天四晚旅行攻略',
       path: invite ? path + '&room=' + session.room + '&invite=' + session.token : path,

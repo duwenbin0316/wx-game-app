@@ -13,6 +13,7 @@ const {
 
 const { flights, spots: NYE_SPOTS, clock, buildDays, nextStop, routeFor } = require('./plan');
 const companion = require('./companion');
+const { present, sheetTitles } = require('./presentation');
 const HKD_RATE = 0.93;
 
 Page({
@@ -32,6 +33,16 @@ Page({
     showMap: false,
     route: null,
     next: null,
+    expanded: '',
+    sheet: '',
+    sheetTitle: '',
+    lastDay: '',
+    navItems: [
+      { id: 'list', label: '行程' },
+      { id: 'map', label: '地图' },
+      { id: 'wallet', label: '卡包' },
+      { id: 'tips', label: '更多' }
+    ],
     syncStatus: '',
     canInvite: false,
     hasRoom: false,
@@ -64,19 +75,15 @@ Page({
     totalStepsDone: 0,
     totalStepsAll: 0,
 
-    // 弹层：多目的地打车卡 / 双向汇率算盘 / 全屏看图灯箱
-    showTaxiModal: false,
-    showCalcModal: false,
+    // 仅在用户打开工具后显示细节。
     calcDirection: 'hkd2rmb',
     calcInput: '100',
     calcOutput: '93.0',
 
-    lightboxSrc: '',
-    lightboxCaption: ''
+    lightboxSrc: ''
   },
 
   onLoad(options) {
-    this._scrollTopNow = 0;
     this._initCustomNav();
     const params = options || {};
     this._restoreJourney(params);
@@ -123,7 +130,7 @@ Page({
     } catch (e) {
       // fallback defaults
     }
-    this._heroCollapseScrollPx = Math.max(120, Math.round((500 * windowWidth) / 750 - (navTop + navHeight + 10)));
+    this._coverThreshold = Math.round(245 * windowWidth / 750);
     const pages = getCurrentPages();
     this.setData({
       navTop,
@@ -134,8 +141,7 @@ Page({
   },
 
   onPageScroll(e) {
-    this._scrollTopNow = e.scrollTop;
-    const scrolled = e.scrollTop > 140;
+    const scrolled = e.scrollTop > this._coverThreshold;
     if (scrolled !== this.data.isScrolled) {
       this.setData({ isScrolled: scrolled });
     }
@@ -143,17 +149,21 @@ Page({
 
   _renderPlan(activeTab = this.data.activeTab) {
     const state = this._session.state;
-    const days = buildDays(state.day4Mode, state.nyeId, state);
+    const spot = NYE_SPOTS.find(item => item.id === state.nyeId) || NYE_SPOTS[0];
+    const days = present(buildDays(state.day4Mode, state.nyeId, state), state.day4Mode, spot);
     const index = days.findIndex(day => day.id === activeTab);
     const currentDay = days[index >= 0 ? index : 0];
     const checklist = DEFAULT_CHECKLIST.map(item => ({ ...item, done: !!state[item.id] }));
     const now = clock();
-    const spot = NYE_SPOTS.find(item => item.id === state.nyeId) || NYE_SPOTS[0];
     const patch = {
       activeTab,
+      lastDay: index >= 0 ? activeTab : this.data.lastDay,
+      expanded: activeTab === this.data.activeTab && currentDay.items.some(it => it.id === this.data.expanded)
+        ? this.data.expanded : '',
       currentDayIndex: Math.max(index, 0),
       currentDay,
-      daysView: days.map(({ items, ...summary }) => summary),
+      daysView: days.map(({ id, title, weekday, number, dateLabel, ordinal, photo, doneCount, totalCount }) =>
+        ({ id, title, weekday, number, dateLabel, ordinal, photo, doneCount, totalCount })),
       totalStepsDone: days.reduce((total, day) => total + day.doneCount, 0),
       totalStepsAll: days.reduce((total, day) => total + day.totalCount, 0),
       checklist,
@@ -190,9 +200,46 @@ Page({
     this.setData({ tripBadgeText: now.text, liveDayId: now.liveDayId, next: nextStop(this.data.currentDay, now) });
   },
 
+  onNavItem(event) {
+    const id = event.currentTarget.dataset.id;
+    const { activeTab, showMap, liveDayId, lastDay } = this.data;
+    if (id === 'wallet') return this.onWallet();
+    if (id === 'tips') return this._switchTab('tips');
+    if (id === 'map') {
+      if (activeTab === 'overview' || activeTab === 'tips') {
+        this._switchTab(lastDay || liveDayId || 'd1');
+      }
+      this._setMap(true);
+    } else if (showMap) {
+      this._setMap(false);
+    } else {
+      this._switchTab('overview');
+    }
+  },
+
+  onExpand(event) {
+    const id = event.currentTarget.dataset.id;
+    if (!this.data.currentDay.items.some(step => step.id === id)) return;
+    this.setData({ expanded: this.data.expanded === id ? '' : id });
+  },
+
+  onSheet(event) {
+    const sheet = event.currentTarget.dataset.sheet;
+    if (sheetTitles[sheet]) this.setData({ sheet, sheetTitle: sheetTitles[sheet] });
+  },
+
+  onDismiss() {
+    this.setData({ sheet: '', sheetTitle: '' });
+  },
+
   onChangeView(event) {
     const showMap = event.currentTarget.dataset.view === 'map';
+    this._setMap(showMap);
+  },
+
+  _setMap(showMap) {
     this.setData({ showMap, route: showMap ? routeFor(this.data.currentDay, 'hkg') : null });
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
 
   onMapCity() {
@@ -219,6 +266,8 @@ Page({
   },
 
   onNavBack() {
+    if (this.data.sheet) return this.onDismiss();
+    if (this.data.activeTab !== 'overview') return this._switchTab('overview');
     if (this.data.canGoBack) {
       wx.navigateBack();
     } else {
@@ -233,42 +282,12 @@ Page({
     this._switchTab(id);
   },
 
-  onOpenDay(e) {
-    const id = e.currentTarget.dataset.id;
-    if (!id) return;
-    this._haptic();
-    this._switchTab(id);
-  },
-
-  onPrevDay() {
-    const idx = this.data.currentDayIndex;
-    if (idx > 0) {
-      this._haptic();
-      this._switchTab(this.data.daysView[idx - 1].id);
-    }
-  },
-
-  onNextDay() {
-    const idx = this.data.currentDayIndex;
-    this._haptic();
-    if (idx < this.data.daysView.length - 1) {
-      this._switchTab(this.data.daysView[idx + 1].id);
-    } else {
-      this._switchTab('tips');
-    }
-  },
-
   _switchTab(id) {
     if (!TABS.some(tab => tab.id === id)) return;
     this._renderPlan(id);
-
-    // 若用户已经向下滚动越过封面，则切换 Tab 时停留在吸顶导航栏正下方，不突兀弹回最顶封面
-    const targetTop = this._scrollTopNow > this._heroCollapseScrollPx
-      ? this._heroCollapseScrollPx
-      : 0;
-    if (Math.abs(this._scrollTopNow - targetTop) > 16) {
-      wx.pageScrollTo({ scrollTop: targetTop, duration: 160 });
-    }
+    if (this.data.isScrolled) this.setData({ isScrolled: false });
+    if (this.data.sheet) this.onDismiss();
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
 
   onToggleStep(e) {
@@ -338,7 +357,7 @@ Page({
     this.setData({
       activeTaxiId: card.id,
       activeTaxiCard: card,
-      showTaxiModal: true
+      sheet: 'taxi', sheetTitle: sheetTitles.taxi
     });
   },
 
@@ -350,10 +369,6 @@ Page({
       activeTaxiId: card.id,
       activeTaxiCard: card
     });
-  },
-
-  onCloseTaxiCard() {
-    this.setData({ showTaxiModal: false });
   },
 
   onCopyText(e) {
@@ -370,15 +385,6 @@ Page({
   },
 
   // ── 双向港币 ⇄ 人民币随手算 ──
-  onOpenCalcModal() {
-    this._haptic();
-    this.setData({ showCalcModal: true });
-  },
-
-  onCloseCalcModal() {
-    this.setData({ showCalcModal: false });
-  },
-
   onSwapCalcDir() {
     this._haptic();
     const nextDir = this.data.calcDirection === 'hkd2rmb' ? 'rmb2hkd' : 'hkd2rmb';
@@ -411,23 +417,14 @@ Page({
     });
   },
 
-  // ── 全屏离线看图灯箱（支持双指缩放） ──
   onPreviewPhoto(e) {
     const src = e.currentTarget.dataset.src;
-    const caption = e.currentTarget.dataset.caption || '';
     if (!src) return;
-    this._haptic();
-    this.setData({
-      lightboxSrc: src,
-      lightboxCaption: caption
-    });
+    this.setData({ lightboxSrc: src });
   },
 
   onCloseLightbox() {
-    this.setData({
-      lightboxSrc: '',
-      lightboxCaption: ''
-    });
+    this.setData({ lightboxSrc: '' });
   },
 
   noop() {},

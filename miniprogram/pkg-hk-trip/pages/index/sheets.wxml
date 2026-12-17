@@ -1,0 +1,126 @@
+<view class="veil" wx:if="{{sheet}}" bindtap="onDismiss">
+  <view class="sheet" catchtap="noop">
+    <view class="between sheet-heading">
+      <text class="headline">{{sheetTitle}}</text>
+      <view class="close" aria-label="关闭" aria-role="button" bindtap="onDismiss">×</view>
+    </view>
+    <scroll-view class="sheet-body" scroll-y="{{true}}" show-scrollbar="{{false}}">
+      <view class="sheet-content">
+        <block wx:if="{{sheet === 'brief'}}">
+          <text class="copy">{{currentDay.morningBrief}}</text>
+          <text class="copy" wx:if="{{currentDay.tipBox}}">{{currentDay.tipBox}}</text>
+          <view class="row" wx:if="{{activeTab === 'd5'}}" data-sheet="parking" bindtap="onSheet">
+            <text class="grow">取车位置</text><text>{{parkingNote || '查看'}}</text><view class="chev"></view>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'nye'}}">
+          <view class="row" wx:for="{{nyeSpots}}" wx:key="id" data-id="{{item.id}}" bindtap="onSelectNyeSpot">
+            <text class="map-time">{{item.planTime}}</text><text class="grow">{{item.name}}</text>
+            <text class="accent" wx:if="{{item.id === selectedNyeId}}">✓</text>
+          </view>
+          <text class="copy">{{selectedNyeSpot.arriveTime}} · {{selectedNyeSpot.ticket}}</text>
+          <text class="copy">{{selectedNyeSpot.pros}}</text>
+          <text class="detail-name">散场路线</text>
+          <text class="copy">{{selectedNyeSpot.walkBack}}</text>
+          <view class="between">
+            <view class="inline-action" data-loc="{{selectedNyeSpot.loc}}" bindtap="onNavigate">导航去观赏位 ↗</view>
+            <view class="inline-action" data-loc="{{hotelInfo.loc}}" bindtap="onNavigate">回酒店 ↗</view>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'order'}}">
+          <view class="row" data-mode="peakFirst" bindtap="onSelectDay4Mode"><text class="grow">山顶日落 → 敞篷巴士夜游</text><text class="accent">{{day4Mode === 'peakFirst' ? '✓' : ''}}</text></view>
+          <view class="row" data-mode="busFirst" bindtap="onSelectDay4Mode"><text class="grow">敞篷巴士看晚霞 → 山顶夜景</text><text class="accent">{{day4Mode === 'busFirst' ? '✓' : ''}}</text></view>
+        </block>
+        <block wx:elif="{{sheet === 'hotel'}}">
+          <text class="detail-name">{{hotelInfo.cnTitle}}</text>
+          <text class="copy" user-select="{{true}}">{{hotelInfo.enName}} · {{hotelInfo.cnAddress}}</text>
+          <view class="between">
+            <view class="inline-action" bindtap="onCallHotel">联系前台</view>
+            <view class="inline-action" bindtap="onNavigate" data-loc="{{hotelInfo.loc}}">酒店导航 ↗</view>
+          </view>
+          <view class="note" wx:for="{{hotelInfo.compass}}" wx:key="dir" bindtap="onNavigate" data-loc="{{item.loc}}">
+            <text class="detail-name">{{item.target}} ↗</text>
+            <text class="copy">{{item.dir}} · {{item.detail}}</text>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'flights'}}">
+          <view class="row"><text class="grow">去程　{{flights.out.number}}</text><text>{{flights.out.date}}</text></view>
+          <text class="flight">{{flights.out.time}}　→　{{flights.out.arrival}}</text>
+          <view class="row"><text class="grow">返程　{{flights.back.number}}</text><text>{{flights.back.date}}</text></view>
+          <text class="flight">{{flights.back.time}}　→　{{flights.back.arrival}}</text>
+          <view class="inline-action" bindtap="onWallet">查看卡包　↗</view>
+        </block>
+        <block wx:elif="{{sheet === 'parking'}}">
+          <input class="field" value="{{parkingNote}}" placeholder="楼层、分区、车位号" maxlength="64" bindinput="onParkingInput" />
+          <view class="between">
+            <view class="inline-action" data-text="{{t5ParkingLoc.navKeyword}}" bindtap="onCopyText">复制停车楼名称</view>
+            <view class="inline-action" data-loc="{{t5ParkingLoc}}" bindtap="onNavigate">导航 ↗</view>
+          </view>
+          <view class="note" wx:for="{{parkingOptions}}" wx:key="name">
+            <text class="detail-name">{{item.name}}</text>
+            <text class="copy">{{item.desc}}</text>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'prep'}}">
+          <view wx:for="{{checklist}}" wx:key="id" class="row {{item.done ? 'done' : ''}}" data-id="{{item.id}}" bindtap="onToggleCheck">
+            <view class="check">{{item.done ? '✓' : ''}}</view><text class="grow">{{item.text}}</text>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'food'}}">
+          <image class="inner-photo" src="/pkg-hk-trip/images/food.jpg" mode="aspectFill" data-src="/pkg-hk-trip/images/food.jpg" bindtap="onPreviewPhoto" />
+          <view wx:for="{{foodGroups}}" wx:key="area">
+            <text class="group-label">{{item.area}}</text>
+            <view wx:for="{{item.spots}}" wx:for-item="spot" wx:key="name" class="row" data-loc="{{spot.loc}}" bindtap="onNavigate">
+              <view class="grow">
+                <text>{{spot.name}}</text><text class="caption">{{spot.note}}</text>
+                <text class="badge" wx:for="{{spot.badges}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+              </view>
+              <text class="accent">↗</text>
+            </view>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'notes'}}">
+          <view class="note" wx:for="{{hkQuickTips}}" wx:key="k">
+            <text class="detail-name">{{item.k}}</text><text class="copy" user-select="{{true}}">{{item.v}}</text>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'budget'}}">
+          <text class="muted">不含机票和住宿</text>
+          <view class="note" wx:for="{{budgetItems}}" wx:key="name">
+            <text class="detail-name">{{item.name}}</text><text class="copy">{{item.amount}}</text>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'taxi'}}">
+          <view class="choices">
+            <view class="choice {{item.id === activeTaxiId ? 'chosen' : ''}}" wx:for="{{taxiCards}}" wx:key="id" data-id="{{item.id}}" bindtap="onSelectTaxiDest">{{item.tab}}</view>
+          </view>
+          <text class="sign">{{activeTaxiCard.cnTitle}}</text>
+          <text class="sign-address">{{activeTaxiCard.cnAddress}}</text>
+          <text class="copy">{{activeTaxiCard.enText}}</text>
+          <view class="between">
+            <view class="inline-action" bindtap="onCopyText" data-text="{{activeTaxiCard.cnTitle}} {{activeTaxiCard.cnAddress}}">复制地址</view>
+            <view class="inline-action" bindtap="onNavigate" data-loc="{{activeTaxiCard.loc}}">导航 ↗</view>
+          </view>
+          <text class="caption">{{activeTaxiCard.fareTip}}</text>
+        </block>
+        <block wx:elif="{{sheet === 'calc'}}">
+          <view class="between"><text>1 HKD ≈ 0.93 CNY</text><view class="inline-action" bindtap="onSwapCalcDir">切换方向 ⇄</view></view>
+          <view class="field money"><text>{{calcDirection === 'hkd2rmb' ? 'HKD' : 'CNY'}}</text><input class="amount grow" type="digit" maxlength="10" value="{{calcInput}}" bindinput="onCalcInput" /></view>
+          <view class="money"><text>{{calcDirection === 'hkd2rmb' ? 'CNY' : 'HKD'}}</text><text class="amount grow">{{calcOutput}}</text></view>
+          <text class="group-label">参考价格 · 港币</text>
+          <view class="choices">
+            <view class="choice" wx:for="{{priceRefs}}" wx:key="label" data-val="{{item.hkd}}" bindtap="onCalcPreset">{{item.label}} {{item.hkd}}</view>
+          </view>
+        </block>
+      </view>
+    </scroll-view>
+  </view>
+</view>
+
+<view class="zoom" wx:if="{{lightboxSrc}}" bindtap="onCloseLightbox">
+  <movable-area class="zoom-area">
+    <movable-view class="zoom-area" direction="all" scale="{{true}}" scale-min="1" scale-max="3">
+      <image class="zoom-area" src="{{lightboxSrc}}" mode="aspectFit" />
+    </movable-view>
+  </movable-area>
+</view>
