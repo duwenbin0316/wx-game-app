@@ -6,7 +6,7 @@ page {
 
 .trip-page {
   min-height: 100vh;
-  padding-bottom: 72rpx;
+  padding-bottom: calc(64rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
@@ -106,6 +106,7 @@ page {
   font-size: 34rpx;
   font-weight: 600;
   line-height: 1;
+  transform: translateY(-2rpx);
 }
 
 .nav-pill-text {
@@ -200,6 +201,18 @@ page {
 
 .dock-btn:active {
   opacity: 0.65;
+}
+
+button.dock-btn-share {
+  width: auto !important;
+  min-height: 0 !important;
+  padding: 8rpx 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border-radius: 0;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .dock-btn-share::after {
@@ -1376,15 +1389,23 @@ page {
   flex-shrink: 0;
 }
 
-/* ── 底部分享按钮 ── */
+/* ── 底部分享按钮（覆写微信 style:v2 默认 184px 宽度与 padding） ── */
 .footer-share-wrap {
   padding: 28rpx 28rpx 0;
+  box-sizing: border-box;
 }
 
-.footer-share-btn {
-  width: 100%;
+button.footer-share-btn {
+  width: 100% !important;
+  min-height: 0 !important;
   height: 92rpx;
   line-height: 92rpx;
+  padding: 0 32rpx !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 24rpx;
   background: linear-gradient(135deg, #D97736 0%, #B45309 100%);
   color: #FFFFFF;
@@ -1393,7 +1414,12 @@ page {
   box-shadow: 0 12rpx 28rpx rgba(180, 83, 9, 0.28);
 }
 
-.footer-share-btn::after {
+button.footer-share-btn:active {
+  opacity: 0.9;
+  transform: scale(0.99);
+}
+
+button.footer-share-btn::after {
   border: none;
 }
 
