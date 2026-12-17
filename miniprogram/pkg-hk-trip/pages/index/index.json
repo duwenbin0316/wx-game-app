@@ -1,6 +1,4 @@
 {
-  "navigationBarTitleText": "香港跨年攻略",
-  "navigationBarBackgroundColor": "#1B263B",
-  "navigationBarTextStyle": "white",
-  "backgroundColor": "#F6F3EE"
+  "navigationStyle": "custom",
+  "backgroundColor": "#F5F2EC"
 }
