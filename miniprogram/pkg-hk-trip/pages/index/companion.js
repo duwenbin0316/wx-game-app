@@ -1,4 +1,5 @@
 const { DEFAULT_CHECKLIST } = require('../../data/trip-data');
+const { coverFor } = require('./overview');
 const KEY = 'hk_trip_journey_v2';
 
 function read(key) {
@@ -165,7 +166,7 @@ module.exports = {
     return {
       title: invite ? '一起去香港跨年 · 加入双人行程' : '香港跨年 · 五天四晚旅行攻略',
       path: invite ? path + '&room=' + session.room + '&invite=' + session.token : path,
-      imageUrl: '/pkg-hk-trip/images/harbour.jpg'
+      imageUrl: coverFor().photo
     };
   }
 };

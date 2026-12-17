@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildDays, spots } = require('../miniprogram/pkg-hk-trip/pages/index/plan');
-const { coverFor, panorama, markersFor } = require('../miniprogram/pkg-hk-trip/pages/index/overview');
+const { photoCredits, coverFor, panorama, markersFor } = require('../miniprogram/pkg-hk-trip/pages/index/overview');
 
 test('总览和每日封面来自对应的本地照片', () => {
   const days = buildDays('peakFirst', 'harbour', {});
@@ -13,6 +13,17 @@ test('总览和每日封面来自对应的本地照片', () => {
     return cover.photo;
   });
   assert.equal(new Set([coverFor().photo, ...photos]).size, 6);
+});
+
+test('新封面提供摄影署名，烟花图标注实际拍摄场合，乘船节点仍用天星小轮', () => {
+  const days = buildDays('peakFirst', 'harbour', {});
+  const skyline = coverFor();
+  const fireworks = coverFor(days[1], 'peakFirst');
+  assert.equal(photoCredits[skyline.photo].author, 'lumoplank');
+  assert.equal(photoCredits[fireworks.photo].author, 'Michael Elleray');
+  assert.ok(photoCredits[fireworks.photo].source.includes('creativecommons.org/licenses/by/2.0/'));
+  assert.ok(fireworks.caption.includes('2012 年春节'));
+  assert.ok(days.some(day => day.items.some(item => item.inlinePhoto === '/pkg-hk-trip/images/harbour.jpg')));
 });
 
 test('全景标记覆盖五天，选择机位和行程顺序后仍对应实际节点', () => {

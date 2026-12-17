@@ -60,9 +60,10 @@ function buildDays(mode, nyeId, steps) {
   const spot = spots.find(s => s.id === nyeId) || spots[0];
   return DAYS.map(raw => {
     const day = project(raw, mode, spot);
+    const photoCaption = day.id === 'd2' ? '维港烟花 · 2012 年春节' : day.photoCaption;
     const items = day.items.map(it => ({ ...it, done: !!steps[it.id] }));
     const doneCount = items.filter(item => item.done).length;
-    return { ...day, items, doneCount, totalCount: items.length,
+    return { ...day, photoCaption, items, doneCount, totalCount: items.length,
       percent: Math.round(doneCount * 100 / items.length) };
   });
 }

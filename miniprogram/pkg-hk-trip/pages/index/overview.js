@@ -1,8 +1,21 @@
 const harbour = {
-  photo: '/pkg-hk-trip/images/harbour.jpg',
-  caption: '维多利亚港 · 天星小轮',
-  title: '香港跨年 5 天 4 晚',
-  subtitle: '与你同行　/　OUR JOURNEY'
+  photo: '/pkg-hk-trip/images/skyline.jpg',
+  caption: '维多利亚港 · 港岛暮色',
+  title: '香港跨年',
+  subtitle: '5 天 4 晚'
+};
+
+const photoCredits = {
+  [harbour.photo]: {
+    author: 'lumoplank',
+    license: 'CC0 1.0',
+    source: 'Hong Kong, Part 3 - HongKong8643.jpg\nhttps://commons.wikimedia.org/wiki/File:Hong_Kong,_Part_3_-_HongKong8643.jpg\nhttps://creativecommons.org/publicdomain/zero/1.0/'
+  },
+  '/pkg-hk-trip/images/fireworks.jpg': {
+    author: 'Michael Elleray',
+    license: 'CC BY 2.0',
+    source: 'Victoria Harbour Fireworks Display\nhttps://commons.wikimedia.org/wiki/File:Victoria_Harbour_Fireworks_Display_(6834868007).jpg\nhttps://creativecommons.org/licenses/by/2.0/'
+  }
 };
 
 const themes = {
@@ -98,4 +111,4 @@ function panorama(days, spot, preferredDay, previousStop) {
   };
 }
 
-module.exports = { coverFor, panorama, markersFor };
+module.exports = { photoCredits, coverFor, panorama, markersFor };

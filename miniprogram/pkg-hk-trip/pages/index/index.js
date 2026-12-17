@@ -13,7 +13,7 @@ const {
 
 const { flights, spots: NYE_SPOTS, clock, buildDays, nextStop, routeFor } = require('./plan');
 const companion = require('./companion');
-const { coverFor, panorama, markersFor } = require('./overview');
+const { photoCredits, coverFor, panorama, markersFor } = require('./overview');
 const HKD_RATE = 0.93;
 
 Page({
@@ -28,6 +28,7 @@ Page({
     tripBadgeText: '',
     liveDayId: '',
     cover: coverFor(),
+    coverLayers: [],
     atlas: null,
     atlasFull: false,
 
@@ -76,6 +77,7 @@ Page({
     calcOutput: '93.0',
 
     lightboxSrc: '',
+    lightboxCredit: null,
     lightboxCaption: ''
   },
 
@@ -165,6 +167,16 @@ Page({
       liveDayId: now.liveDayId,
       next: nextStop(currentDay, now)
     };
+    // 只保留上一次已加载的底图和这次要显示的图。打卡或同步时不重播动画。
+    const layers = this.data.coverLayers;
+    if (!layers.length || patch.cover.photo !== this.data.cover.photo) {
+      const base = layers.slice().reverse().find(layer => layer.ready);
+      patch.coverLayers = base ? [base] : [];
+      if (!base || base.photo !== patch.cover.photo) {
+        patch.coverLayers.push({ photo: patch.cover.photo, caption: patch.cover.caption, ready: false });
+      }
+    }
+
     // 避免同步打卡等无关操作打断地图缩放、拖动或卡片选择。
     const atlasKey = spot.id + ':' + state.day4Mode;
     if (activeTab === 'overview' && this._atlasKey !== atlasKey) {
@@ -451,13 +463,36 @@ Page({
   },
 
   // ── 全屏离线看图灯箱（支持双指缩放） ──
+  onCoverLoad(e) {
+    const photo = e.currentTarget.dataset.src;
+    if (this._disposed || photo !== this.data.cover.photo) return;
+    this.setData({
+      coverLayers: this.data.coverLayers.map(layer => layer.photo === photo ? { ...layer, ready: true } : layer)
+    });
+  },
+
+  onCoverError(e) {
+    if (this._disposed || e.currentTarget.dataset.src !== this.data.cover.photo) return;
+    this.setData({ coverLayers: this.data.coverLayers.filter(layer => layer.ready) });
+  },
+
+  onPreviewCover() {
+    const current = this.data.coverLayers.slice().reverse().find(layer => layer.ready);
+    if (current) this._showPhoto(current.photo, current.caption);
+  },
+
   onPreviewPhoto(e) {
     const src = e.currentTarget.dataset.src;
     const caption = e.currentTarget.dataset.caption || '';
+    this._showPhoto(src, caption);
+  },
+
+  _showPhoto(src, caption) {
     if (!src) return;
     this._haptic();
     this.setData({
       lightboxSrc: src,
+      lightboxCredit: photoCredits[src] || null,
       lightboxCaption: caption
     });
   },
@@ -465,6 +500,7 @@ Page({
   onCloseLightbox() {
     this.setData({
       lightboxSrc: '',
+      lightboxCredit: null,
       lightboxCaption: ''
     });
   },
@@ -475,7 +511,7 @@ Page({
     return {
       title: '香港跨年 5 天 4 晚双人行攻略',
       query: 'tab=' + this.data.activeTab,
-      imageUrl: '/pkg-hk-trip/images/harbour.jpg'
+      imageUrl: coverFor().photo
     };
   }
 });

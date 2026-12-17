@@ -18,42 +18,40 @@
   </view>
 
   <!-- 顶部封面和放大预览共用当前日期的图片 -->
-  <view
-    class="hero"
-    data-src="{{cover.photo}}"
-    data-caption="{{cover.caption}}"
-    bindtap="onPreviewPhoto"
-  >
-    <image class="hero-img" src="{{cover.photo}}" mode="aspectFill"></image>
+  <view class="hero" bindtap="onPreviewCover" aria-role="button" aria-label="放大封面照片">
+    <image wx:for="{{coverLayers}}" wx:key="photo"
+      class="hero-img {{item.ready ? 'hero-img-ready' : ''}}"
+      src="{{item.photo}}" mode="aspectFill" data-src="{{item.photo}}"
+      bindload="onCoverLoad" binderror="onCoverError" />
     <view class="hero-scrim"></view>
-    <view class="hero-content">
-      <view class="hero-top-row">
-        <view class="countdown-pill">
-          <view class="countdown-dot"></view>
-          <text>{{activeTab === 'overview' || activeTab === 'tips' ? tripBadgeText : cover.subtitle}}</text>
-        </view>
-        <text class="hero-meta-tag">双人行</text>
+    <view class="hero-content" wx:for="{{[cover]}}" wx:key="photo">
+      <view class="hero-kicker">
+        <view class="hero-rule"></view>
+        <text>HONG KONG</text>
+        <text class="hero-date">{{item.subtitle}}</text>
       </view>
-      <text class="hero-title">{{cover.title}}</text>
-      <text class="hero-sub">{{activeTab === 'overview' || activeTab === 'tips' ? cover.subtitle : '香港跨年　/　HONG KONG'}}</text>
+      <view class="hero-line">
+        <text class="hero-title">{{item.title}}</text>
+        <text class="hero-count" wx:if="{{activeTab === 'overview' || activeTab === 'tips'}}">{{tripBadgeText}}</text>
+      </view>
     </view>
   </view>
 
   <!-- 悬浮随身三大实用按钮（4目的地打车卡 / 双向汇率算盘 / 旅行卡包） -->
   <view class="quick-dock">
     <view class="dock-btn" data-id="hotel" bindtap="onOpenTaxiCard">
-      <text class="dock-icon">🚕</text>
-      <text class="dock-label">香港打车卡</text>
+      <view class="line-icon icon-taxi"></view>
+      <text class="dock-label">打车卡</text>
     </view>
     <view class="dock-divider"></view>
     <view class="dock-btn" bindtap="onOpenCalcModal">
-      <text class="dock-icon">💱</text>
-      <text class="dock-label">汇率随手算</text>
+      <view class="line-icon icon-rate"></view>
+      <text class="dock-label">汇率换算</text>
     </view>
     <view class="dock-divider"></view>
     <view class="dock-btn" bindtap="onWallet">
-      <text class="dock-icon">🎫</text>
-      <text class="dock-label dock-label-accent">旅行卡包</text>
+      <view class="line-icon icon-wallet"></view>
+      <text class="dock-label">旅行卡包</text>
     </view>
   </view>
 
@@ -158,16 +156,16 @@
         </view>
         <view class="hotel-btns">
           <view class="icon-circle-btn" bindtap="onCallHotel">
-            <text>📞</text>
+            <view class="line-icon icon-phone" aria-label="致电酒店"></view>
           </view>
           <view class="nav-mini-btn" data-loc="{{hotelInfo.loc}}" bindtap="onNavigate">
-            <text>📍 导航</text>
+            <text>导航 ↗</text>
           </view>
         </view>
       </view>
 
       <view class="boarding-parking" wx:if="{{parkingNote}}">
-        <text class="boarding-parking-label">🚗 停车位：</text>
+        <text class="boarding-parking-label">停车位　</text>
         <text class="boarding-parking-val">{{parkingNote}}</text>
       </view>
     </view>
@@ -175,7 +173,7 @@
     <!-- 酒店 · 出门左右转方向罗盘（住店每天必用！） -->
     <view class="compass-card">
       <view class="compass-head">
-        <text class="compass-title">🧭 酒店出门怎么走（防绕路必看）</text>
+        <text class="compass-title">从酒店出发</text>
       </view>
       <view wx:for="{{hotelInfo.compass}}" wx:key="dir" class="compass-row">
         <view class="compass-main">
@@ -186,16 +184,16 @@
           <text class="compass-detail">{{item.detail}}</text>
         </view>
         <view class="nav-pill-sm" data-loc="{{item.loc}}" bindtap="onNavigate">
-          <text>📍</text>
+          <view class="line-icon icon-pin" aria-label="导航"></view>
         </view>
       </view>
     </view>
 
     <!-- 图文并茂五日行程卡片（每张带当天真实实拍缩略图 + 核心亮点标签） -->
     <view class="section-head">
-      <text class="section-title">五日图文总览</text>
+      <text class="section-title">五日行程</text>
       <text class="section-hint">
-        {{totalStepsDone > 0 ? '已打卡 ' + totalStepsDone + '/' + totalStepsAll : '点击任意一天看时刻表'}}
+        {{totalStepsDone > 0 ? '已打卡 ' + totalStepsDone + '/' + totalStepsAll : '按天查看 ›'}}
       </text>
     </view>
 
@@ -231,7 +229,7 @@
     <!-- 随身锦囊工具箱入口 -->
     <view class="toolbox-banner" data-id="tips" bindtap="onSelectTab">
       <view class="toolbox-left">
-        <text class="toolbox-title">🧰 行前清单 · 机场停车 · 美食导航 · 避坑锦囊</text>
+        <text class="toolbox-title">出行锦囊</text>
         <text class="toolbox-sub">行前准备已完成 {{doneCount}} / {{checklist.length}} 项</text>
       </view>
       <view class="toolbox-cta">
@@ -283,12 +281,12 @@
     <!-- 主题照片已移到页首，保留当日提示和进度。 -->
     <view class="photo-card" wx:if="{{!showMap}}">
       <view class="morning-brief">
-        <text class="morning-brief-icon">🎒</text>
+        <view class="morning-brief-mark"></view>
         <text class="morning-brief-text">{{currentDay.morningBrief}}</text>
       </view>
 
       <view class="day-progress-bar" wx:if="{{currentDay.doneCount > 0}}">
-        <text class="day-progress-label">今日游玩打卡进度</text>
+        <text class="day-progress-label">今日打卡</text>
         <text class="day-progress-num">{{currentDay.doneCount}} / {{currentDay.totalCount}}</text>
       </view>
       <view class="day-progress-track" wx:if="{{currentDay.doneCount > 0}}">
@@ -299,7 +297,7 @@
     <!-- Day 1 专属：机场停车位速记 + 复制车载导航词 -->
     <view class="memo-card" wx:if="{{currentDay.id === 'd1'}}">
       <view class="memo-head">
-        <text class="memo-title">🚗 机场停车位速记（返程秒找车）</text>
+        <text class="memo-title">机场停车位</text>
         <view class="memo-actions">
           <view
             class="nav-pill-sm"
@@ -310,7 +308,7 @@
             <text>复制导航词</text>
           </view>
           <view class="nav-pill-sm nav-pill-dark" data-loc="{{t5ParkingLoc}}" bindtap="onNavigate">
-            <text>📍 导航</text>
+            <text>导航 ↗</text>
           </view>
         </view>
       </view>
@@ -325,7 +323,7 @@
 
     <!-- Day 4 专属：落日顺序一键切换 -->
     <view class="switcher-card" wx:if="{{currentDay.id === 'd4'}}">
-      <text class="switcher-title">🌅 傍晚动线方案（同步更新地图和时刻表）</text>
+      <text class="switcher-title">傍晚行程</text>
       <view class="segment-wrap">
         <view
           class="segment-btn {{day4Mode === 'peakFirst' ? 'segment-btn-active' : ''}}"
@@ -350,7 +348,7 @@
     <view class="memo-card" wx:if="{{currentDay.id === 'd5'}}">
       <view class="d5-quick-row">
         <view class="d5-quick-info">
-          <text class="memo-title">🚕 {{currentDay.items[0].time}} 退房打车</text>
+          <text class="memo-title">{{currentDay.items[0].time}} 退房打车</text>
           <text class="d5-quick-sub">上车点右侧亮繁体卡，防师傅误送高铁站</text>
         </view>
         <view class="nav-mini-btn" data-id="kowloon" bindtap="onOpenTaxiCard">
@@ -358,14 +356,14 @@
         </view>
       </view>
       <view class="d5-park-banner" wx:if="{{parkingNote}}">
-        <text>🅿️ 返程取车位置：{{parkingNote}}</text>
+        <text>取车位置　{{parkingNote}}</text>
       </view>
     </view>
 
     <!-- Day 2 专属：跨年烟花 3 大机位选择器 + 散场步行回房导航 -->
     <view class="extra-card" wx:if="{{currentDay.id === 'd2'}}">
       <view class="panel-head">
-        <text class="panel-title">🎆 选定跨年烟花机位</text>
+        <text class="panel-title">跨年观景点</text>
         <text class="panel-meta">联动路线与时间</text>
       </view>
 
@@ -390,7 +388,7 @@
             data-loc="{{selectedNyeSpot.loc}}"
             bindtap="onNavigate"
           >
-            <text>📍 导航去机位</text>
+            <text>导航至机位</text>
           </view>
         </view>
         <view class="nye-meta-line">
@@ -407,7 +405,7 @@
         </view>
         <view class="nye-walk-box">
           <view class="nye-walk-head">
-            <text class="nye-walk-title">🚶 散场步行回酒店</text>
+            <text class="nye-walk-title">步行回酒店</text>
             <view class="nye-walk-nav" data-loc="{{hotelInfo.loc}}" bindtap="onNavigate">
               <text>导航回酒店 ›</text>
             </view>
@@ -421,7 +419,7 @@
     <!-- 竖向结构化时间轴（左侧圆圈可打卡，关键要素胶囊化一眼扫清） -->
     <view class="timeline-card" wx:if="{{!showMap}}">
       <view class="timeline-hint-bar">
-        <text>💡 点左侧圆圈可标记「已打卡」，点「📍导航」直跳微信地图</text>
+        <text>轻点圆圈打卡，再点一次撤销</text>
       </view>
       <view
         wx:for="{{currentDay.items}}"
@@ -451,7 +449,7 @@
               data-loc="{{item.loc}}"
               bindtap="onNavigate"
             >
-              <text>📍 导航</text>
+              <text>导航 ↗</text>
             </view>
           </view>
 
@@ -478,14 +476,14 @@
             bindtap="onPreviewPhoto"
           >
             <image class="tl-inline-photo" src="{{item.inlinePhoto}}" mode="aspectFill"></image>
-            <text class="tl-inline-cap">{{item.inlineCaption}}（点图放大）</text>
+            <text class="tl-inline-cap">{{item.inlineCaption}}</text>
           </view>
         </view>
       </view>
     </view>
 
     <view class="tip-box" wx:if="{{currentDay.tipBox}}">
-      <text class="tip-box-text">💡 {{currentDay.tipBox}}</text>
+      <text class="tip-box-text">{{currentDay.tipBox}}</text>
     </view>
 
     <!-- 底部上下天导航 -->
@@ -507,7 +505,7 @@
     <!-- 可勾选行前清单 -->
     <view class="panel-card">
       <view class="panel-head">
-        <text class="panel-title">✅ 行前准备清单</text>
+        <text class="panel-title">行前清单</text>
         <text class="panel-meta">已完成 {{doneCount}} / {{checklist.length}}</text>
       </view>
       <view
@@ -527,7 +525,7 @@
     <!-- 顺路美食精准导航 -->
     <view class="panel-card">
       <view class="panel-head">
-        <text class="panel-title">🍜 顺路美食 · 精准门牌导航</text>
+        <text class="panel-title">沿途美食</text>
       </view>
       <view
         class="food-photo-wrap"
@@ -553,7 +551,7 @@
             <text class="food-item-note">{{spot.note}}</text>
           </view>
           <view class="nav-pill-sm" data-loc="{{spot.loc}}" bindtap="onNavigate">
-            <text>📍 导航</text>
+            <text>导航 ↗</text>
           </view>
         </view>
       </view>
@@ -562,7 +560,7 @@
     <!-- 香港街头防坑急救锦囊 -->
     <view class="panel-card">
       <view class="panel-head">
-        <text class="panel-title">🛡️ 香港乘车 & 避坑秒查</text>
+        <text class="panel-title">乘车提示</text>
       </view>
       <view wx:for="{{hkQuickTips}}" wx:key="k" class="quick-tip-row">
         <text class="quick-tip-k">{{item.k}}</text>
@@ -573,9 +571,9 @@
     <!-- 自驾 & 机场停车 -->
     <view class="panel-card">
       <view class="panel-head">
-        <text class="panel-title">🚗 自驾 & 机场停车</text>
+        <text class="panel-title">自驾与停车</text>
         <view class="nav-pill-sm nav-pill-dark" data-loc="{{t5ParkingLoc}}" bindtap="onNavigate">
-          <text>📍 导航</text>
+          <text>导航 ↗</text>
         </view>
       </view>
       <input
@@ -598,7 +596,7 @@
     <!-- 双人参考预算 -->
     <view class="panel-card">
       <view class="panel-head">
-        <text class="panel-title">💰 双人参考预算</text>
+        <text class="panel-title">双人预算</text>
         <text class="panel-meta">不含机票与酒店</text>
       </view>
       <view wx:for="{{budgetItems}}" wx:key="name" class="budget-row">
@@ -617,7 +615,7 @@
   <view class="modal-mask" wx:if="{{showTaxiModal}}" bindtap="onCloseTaxiCard">
     <view class="modal-sheet" catchtap="noop">
       <view class="modal-handle"></view>
-      <text class="modal-kicker">🚕 点选目的地 · 亮屏给香港的士师傅看</text>
+      <text class="modal-kicker">选择目的地，向司机出示</text>
 
       <view class="taxi-tabs">
         <view
@@ -653,7 +651,7 @@
           data-loc="{{activeTaxiCard.loc}}"
           bindtap="onNavigate"
         >
-          <text>📍 精准地图导航</text>
+          <text>地图导航 ↗</text>
         </view>
       </view>
     </view>
@@ -664,7 +662,7 @@
     <view class="modal-sheet" catchtap="noop">
       <view class="modal-handle"></view>
       <view class="calc-head-row">
-        <text class="modal-kicker modal-kicker-inline">💱 汇率随手算（1 HKD ≈ 0.93 RMB）</text>
+        <text class="modal-kicker modal-kicker-inline">汇率换算（1 HKD ≈ 0.93 RMB）</text>
         <view class="calc-swap-btn" bindtap="onSwapCalcDir">
           <text>⇄ {{calcDirection === 'hkd2rmb' ? '换算人民币' : '反算港币'}}</text>
         </view>
@@ -721,7 +719,11 @@
     </movable-area>
     <view class="lightbox-footer">
       <text class="lightbox-caption">{{lightboxCaption}}</text>
-      <text class="lightbox-hint">双指可缩放 · 轻点任意处关闭</text>
+      <view class="lightbox-credit" wx:if="{{lightboxCredit}}" catchtap="onCopyText"
+        data-text="{{lightboxCredit.author + ' · ' + lightboxCredit.license + ' · ' + lightboxCredit.source}}" data-tip="已复制图片出处">
+        <text>{{lightboxCredit.author}} · {{lightboxCredit.license}}　复制出处</text>
+      </view>
+      <text class="lightbox-hint">双指缩放 · 轻点关闭</text>
     </view>
   </view>
 </view>
