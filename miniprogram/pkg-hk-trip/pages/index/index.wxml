@@ -19,9 +19,9 @@
 
   <!-- 顶部封面和放大预览共用当前日期的图片 -->
   <view class="hero" bindtap="onPreviewCover" aria-role="button" aria-label="放大封面照片">
-    <image wx:for="{{coverLayers}}" wx:key="photo"
-      class="hero-img {{item.ready ? 'hero-img-ready' : ''}}"
-      src="{{item.photo}}" mode="aspectFill" data-src="{{item.photo}}"
+    <image wx:for="{{coverLayers}}" wx:key="id"
+      class="hero-img {{item.ready ? (index === 0 ? 'hero-img-base' : 'hero-img-ready') : ''}}"
+      src="{{item.photo}}" mode="aspectFill" data-id="{{item.id}}"
       bindload="onCoverLoad" binderror="onCoverError" />
     <view class="hero-scrim"></view>
     <view class="hero-content" wx:for="{{[cover]}}" wx:key="photo">

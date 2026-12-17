@@ -37,6 +37,24 @@ function coverFor(day, mode) {
   };
 }
 
+// 最后一层是目标图。切回已经挂载的底图时保留它的加载状态，不能等待第二次 load。
+function stageCover(layers, cover, id) {
+  const base = layers.slice().reverse().find(layer => layer.ready);
+  if (base && base.photo === cover.photo) return [base];
+  const cached = layers.find(layer => layer.ready && layer.photo === cover.photo);
+  const next = cached || { id, photo: cover.photo, caption: cover.caption, ready: false };
+  return base ? [base, next] : [next];
+}
+
+// 同一张图片也可能在快速切换中被移除后重新挂载，只接收本次挂载的结果。
+function resolveCover(layers, id, success) {
+  const target = layers[layers.length - 1];
+  if (!target || target.id !== id || target.ready) return layers;
+  const updated = layers.slice(0, -1);
+  if (success) updated.push({ ...target, ready: true });
+  return updated;
+}
+
 // 选用每日行程中已有的坐标。标签向不同方向错开，以便在全港视野中区分相邻的九龙站点。
 function keyStops(days, spot) {
   const countdown = { harbour: '海港城', westk: '西九', avenue: '星光大道' };
@@ -111,4 +129,4 @@ function panorama(days, spot, preferredDay, previousStop) {
   };
 }
 
-module.exports = { photoCredits, coverFor, panorama, markersFor };
+module.exports = { photoCredits, coverFor, stageCover, resolveCover, panorama, markersFor };

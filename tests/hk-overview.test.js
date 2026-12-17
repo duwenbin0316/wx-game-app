@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildDays, spots } = require('../miniprogram/pkg-hk-trip/pages/index/plan');
-const { photoCredits, coverFor, panorama, markersFor } = require('../miniprogram/pkg-hk-trip/pages/index/overview');
+const { photoCredits, coverFor, stageCover, resolveCover, panorama, markersFor } = require('../miniprogram/pkg-hk-trip/pages/index/overview');
 
 test('总览和每日封面来自对应的本地照片', () => {
   const days = buildDays('peakFirst', 'harbour', {});
@@ -24,6 +24,39 @@ test('新封面提供摄影署名，烟花图标注实际拍摄场合，乘船�
   assert.ok(photoCredits[fireworks.photo].source.includes('creativecommons.org/licenses/by/2.0/'));
   assert.ok(fireworks.caption.includes('2012 年春节'));
   assert.ok(days.some(day => day.items.some(item => item.inlinePhoto === '/pkg-hk-trip/images/harbour.jpg')));
+});
+
+test('D1 → D2 → D1 复用已挂载的图片，无需再次触发 load', () => {
+  const [a, b] = buildDays('peakFirst', 'harbour', {}).map(day => coverFor(day, 'peakFirst'));
+  let layers = resolveCover(stageCover([], a, 1), 1, true);
+  layers = resolveCover(stageCover(layers, b, 2), 2, true);
+  for (const [index, cover] of [a, b, a, b].entries()) {
+    layers = stageCover(layers, cover, index + 3);
+    assert.equal(layers.length, 2);
+    assert.equal(layers[1].photo, cover.photo);
+    assert.equal(layers[1].id, cover === a ? 1 : 2);
+    assert.ok(layers.every(layer => layer.ready));
+  }
+});
+
+test('连切取消待加载图，忽略同一照片上次挂载的延迟回调，失败时保留底图', () => {
+  const a = coverFor();
+  const b = coverFor(buildDays('peakFirst', 'harbour', {})[1], 'peakFirst');
+  let layers = resolveCover(stageCover([], a, 1), 1, true);
+  layers = stageCover(layers, b, 2);
+  layers = stageCover(layers, a, 3);
+  assert.equal(layers.length, 1);
+  assert.ok(layers[0].ready);
+  layers = stageCover(layers, b, 4);
+  assert.equal(resolveCover(layers, 2, false), layers);
+  assert.equal(resolveCover(layers, 2, true), layers);
+  assert.equal(layers[1].ready, false);
+  layers = resolveCover(layers, 4, false);
+  assert.equal(layers.length, 1);
+  assert.equal(layers[0].photo, a.photo);
+  layers = resolveCover(stageCover(layers, b, 5), 5, true);
+  assert.equal(layers[1].photo, b.photo);
+  assert.ok(layers[1].ready);
 });
 
 test('全景标记覆盖五天，选择机位和行程顺序后仍对应实际节点', () => {

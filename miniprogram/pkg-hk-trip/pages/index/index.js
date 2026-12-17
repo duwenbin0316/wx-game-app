@@ -13,7 +13,7 @@ const {
 
 const { flights, spots: NYE_SPOTS, clock, buildDays, nextStop, routeFor } = require('./plan');
 const companion = require('./companion');
-const { photoCredits, coverFor, panorama, markersFor } = require('./overview');
+const { photoCredits, coverFor, stageCover, resolveCover, panorama, markersFor } = require('./overview');
 const HKD_RATE = 0.93;
 
 Page({
@@ -82,6 +82,7 @@ Page({
   },
 
   onLoad(options) {
+    this._coverId = 0;
     this._scrollTopNow = 0;
     this._initCustomNav();
     const params = options || {};
@@ -170,11 +171,7 @@ Page({
     // 只保留上一次已加载的底图和这次要显示的图。打卡或同步时不重播动画。
     const layers = this.data.coverLayers;
     if (!layers.length || patch.cover.photo !== this.data.cover.photo) {
-      const base = layers.slice().reverse().find(layer => layer.ready);
-      patch.coverLayers = base ? [base] : [];
-      if (!base || base.photo !== patch.cover.photo) {
-        patch.coverLayers.push({ photo: patch.cover.photo, caption: patch.cover.caption, ready: false });
-      }
+      patch.coverLayers = stageCover(layers, patch.cover, ++this._coverId);
     }
 
     // 避免同步打卡等无关操作打断地图缩放、拖动或卡片选择。
@@ -464,16 +461,18 @@ Page({
 
   // ── 全屏离线看图灯箱（支持双指缩放） ──
   onCoverLoad(e) {
-    const photo = e.currentTarget.dataset.src;
-    if (this._disposed || photo !== this.data.cover.photo) return;
-    this.setData({
-      coverLayers: this.data.coverLayers.map(layer => layer.photo === photo ? { ...layer, ready: true } : layer)
-    });
+    this._resolveCover(e, true);
   },
 
   onCoverError(e) {
-    if (this._disposed || e.currentTarget.dataset.src !== this.data.cover.photo) return;
-    this.setData({ coverLayers: this.data.coverLayers.filter(layer => layer.ready) });
+    this._resolveCover(e, false);
+  },
+
+  _resolveCover(e, success) {
+    if (this._disposed) return;
+    const layers = this.data.coverLayers;
+    const updated = resolveCover(layers, Number(e.currentTarget.dataset.id), success);
+    if (updated !== layers) this.setData({ coverLayers: updated });
   },
 
   onPreviewCover() {

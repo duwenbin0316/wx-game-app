@@ -108,6 +108,9 @@ page {
   opacity: 0;
 }
 
+/* 被新图覆盖时立即停止淡入，避免连切时两张图同时半透明。 */
+.hero-img-base { opacity: 1; }
+
 .hero-img-ready {
   opacity: 1;
   animation: coverDissolve 460ms ease-out, coverSettle 1100ms cubic-bezier(.2,.7,.25,1);
