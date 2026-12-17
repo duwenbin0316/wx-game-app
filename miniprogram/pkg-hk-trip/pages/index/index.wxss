@@ -741,69 +741,6 @@ page {
   box-shadow: 0 10rpx 26rpx rgba(20, 33, 61, 0.07);
 }
 
-.photo-wrap {
-  position: relative;
-  width: 100%;
-  height: 350rpx;
-}
-
-.day-photo {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.photo-vignette {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 25%, rgba(12, 20, 38, 0.88) 100%);
-}
-
-.photo-zoom-hint {
-  position: absolute;
-  top: 18rpx;
-  right: 18rpx;
-  padding: 6rpx 16rpx;
-  border-radius: 999rpx;
-  background: rgba(12, 20, 38, 0.55);
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 20rpx;
-}
-
-.photo-overlay-bottom {
-  position: absolute;
-  left: 24rpx;
-  right: 24rpx;
-  bottom: 20rpx;
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
-}
-
-.photo-day-chip {
-  align-self: flex-start;
-  padding: 4rpx 16rpx;
-  border-radius: 999rpx;
-  background: rgba(217, 119, 54, 0.94);
-  color: #FFFFFF;
-  font-size: 21rpx;
-  font-weight: 700;
-}
-
-.photo-overlay-title {
-  font-size: 34rpx;
-  font-weight: 700;
-  color: #FFFFFF;
-}
-
-.photo-overlay-cap {
-  font-size: 21rpx;
-  color: rgba(255, 255, 255, 0.78);
-}
-
 .morning-brief {
   display: flex;
   align-items: flex-start;
@@ -1962,3 +1899,83 @@ button.invite {
 .stop-clock { color: #9d4c29; font: 26rpx monospace; }
 .stop-place { flex: 1; }
 .route-stop:active, .focus-action:active, .pair-info:active { opacity: .7; }
+
+/* 五日全景。全屏时留住原卡片高度，收起后仍在原来的滚动位置。 */
+.atlas-frame {
+  height: 712rpx;
+  margin-bottom: 24rpx;
+}
+.atlas {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 26rpx;
+  overflow: hidden;
+  background: #fff;
+  color: #14213d;
+  box-shadow: 0 10rpx 26rpx rgba(20,33,61,.07);
+}
+.atlas-full {
+  position: fixed;
+  z-index: 55;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  height: auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 0;
+}
+.atlas-head, .atlas-stop, .atlas-detail, .atlas-line {
+  display: flex;
+  align-items: center;
+}
+.atlas-head {
+  height: 94rpx;
+  flex-shrink: 0;
+  padding: 0 16rpx 0 28rpx;
+}
+.atlas-title { font-size: 31rpx; font-weight: 650; }
+.atlas-count {
+  flex: 1;
+  padding-left: 16rpx;
+  font-size: 23rpx;
+  color: #817768;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-action { font-size: 25rpx; color: #6b6259; padding: 18rpx 14rpx; }
+.atlas-size { color: #a7491b; font-weight: 600; }
+.atlas-pressed { opacity: .62; }
+.atlas-viewport {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: #e9efee;
+}
+.atlas-map { display: block; position: absolute; width: 100%; height: 100%; top: 0; left: 0; }
+.atlas-deck { height: 142rpx; flex-shrink: 0; }
+.atlas-stop { height: 100%; padding: 0 26rpx; gap: 18rpx; }
+.atlas-detail { flex: 1; min-width: 0; height: 100%; gap: 18rpx; }
+.atlas-thumb { width: 94rpx; height: 94rpx; flex-shrink: 0; border-radius: 16rpx; }
+.atlas-copy { flex: 1; min-width: 0; }
+.atlas-time { display: block; color: #776d62; font-size: 23rpx; font-variant-numeric: tabular-nums; }
+.atlas-line { gap: 12rpx; padding-top: 6rpx; }
+.atlas-name {
+  min-width: 0;
+  font-size: 29rpx;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.atlas-chevron { font-size: 36rpx; line-height: 1; color: #9c9086; }
+.atlas-go {
+  flex-shrink: 0;
+  padding: 16rpx 24rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  border-radius: 16rpx;
+  background: #173c4a;
+  color: #fff;
+}

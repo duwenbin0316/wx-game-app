@@ -13,6 +13,7 @@ const {
 
 const { flights, spots: NYE_SPOTS, clock, buildDays, nextStop, routeFor } = require('./plan');
 const companion = require('./companion');
+const { coverFor, panorama, markersFor } = require('./overview');
 const HKD_RATE = 0.93;
 
 Page({
@@ -26,6 +27,9 @@ Page({
     flights,
     tripBadgeText: '',
     liveDayId: '',
+    cover: coverFor(),
+    atlas: null,
+    atlasFull: false,
 
     tabs: TABS,
     activeTab: 'overview',
@@ -109,12 +113,7 @@ Page({
   _initCustomNav() {
     let navTop = 48;
     let navHeight = 32;
-    let windowWidth = 375;
     try {
-      const sys = wx.getSystemInfoSync();
-      if (sys && sys.windowWidth) {
-        windowWidth = sys.windowWidth;
-      }
       const rect = wx.getMenuButtonBoundingClientRect();
       if (rect && rect.top > 0) {
         navTop = rect.top;
@@ -123,7 +122,6 @@ Page({
     } catch (e) {
       // fallback defaults
     }
-    this._heroCollapseScrollPx = Math.max(120, Math.round((500 * windowWidth) / 750 - (navTop + navHeight + 10)));
     const pages = getCurrentPages();
     this.setData({
       navTop,
@@ -151,6 +149,7 @@ Page({
     const spot = NYE_SPOTS.find(item => item.id === state.nyeId) || NYE_SPOTS[0];
     const patch = {
       activeTab,
+      cover: coverFor(index >= 0 ? currentDay : null, state.day4Mode),
       currentDayIndex: Math.max(index, 0),
       currentDay,
       daysView: days.map(({ items, ...summary }) => summary),
@@ -166,6 +165,14 @@ Page({
       liveDayId: now.liveDayId,
       next: nextStop(currentDay, now)
     };
+    // 避免同步打卡等无关操作打断地图缩放、拖动或卡片选择。
+    const atlasKey = spot.id + ':' + state.day4Mode;
+    if (activeTab === 'overview' && this._atlasKey !== atlasKey) {
+      const old = this.data.atlas;
+      patch.atlas = panorama(days, spot, now.liveDayId, old && old.stops[old.selected]);
+      this._atlasKey = atlasKey;
+    }
+    if (activeTab !== 'overview') patch.atlasFull = false;
     if (this.data.showMap && index >= 0) {
       const sameDay = activeTab === this.data.activeTab;
       const city = sameDay && this.data.route ? this.data.route.city : 'hkg';
@@ -188,6 +195,42 @@ Page({
       return;
     }
     this.setData({ tripBadgeText: now.text, liveDayId: now.liveDayId, next: nextStop(this.data.currentDay, now) });
+  },
+
+  onAtlasPin(event) {
+    const id = event.markerId || (event.detail && event.detail.markerId);
+    this._selectAtlasStop(Number(id) - 1);
+  },
+
+  onAtlasSwipe(event) {
+    // 程序切换 current 时也会触发 change，忽略它，避免快速点击时回弹。
+    if (event.detail.source === 'touch') this._selectAtlasStop(event.detail.current);
+  },
+
+  _selectAtlasStop(index) {
+    const atlas = this.data.atlas;
+    if (!atlas || !atlas.stops[index] || index === atlas.selected) return;
+    this.setData({
+      'atlas.selected': index,
+      'atlas.markers': markersFor(atlas.stops, index)
+    });
+  },
+
+  onAtlasReset() {
+    const atlas = this.data.atlas;
+    if (!atlas || !wx.createMapContext) return;
+    const map = wx.createMapContext('journey-map', this);
+    if (map && map.includePoints) {
+      map.includePoints({ points: atlas.bounds, padding: [22, 16, 22, 16] });
+    }
+  },
+
+  onAtlasSize() {
+    this.setData({ atlasFull: !this.data.atlasFull }, () => {
+      wx.nextTick(() => {
+        if (this.data.activeTab === 'overview') this.onAtlasReset();
+      });
+    });
   },
 
   onChangeView(event) {
@@ -219,6 +262,7 @@ Page({
   },
 
   onNavBack() {
+    if (this.data.atlasFull) return this.onAtlasSize();
     if (this.data.canGoBack) {
       wx.navigateBack();
     } else {
@@ -262,13 +306,8 @@ Page({
     if (!TABS.some(tab => tab.id === id)) return;
     this._renderPlan(id);
 
-    // 若用户已经向下滚动越过封面，则切换 Tab 时停留在吸顶导航栏正下方，不突兀弹回最顶封面
-    const targetTop = this._scrollTopNow > this._heroCollapseScrollPx
-      ? this._heroCollapseScrollPx
-      : 0;
-    if (Math.abs(this._scrollTopNow - targetTop) > 16) {
-      wx.pageScrollTo({ scrollTop: targetTop, duration: 160 });
-    }
+    // 日期改变时带出对应封面，地图跳转和上下天切换使用同一行为。
+    if (this._scrollTopNow > 0) wx.pageScrollTo({ scrollTop: 0, duration: 180 });
   },
 
   onToggleStep(e) {

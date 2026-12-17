@@ -1,3 +1,4 @@
+<page-meta page-style="{{atlasFull ? 'overflow:hidden' : ''}}" />
 <view class="trip-page">
   <!-- 固定自定义顶栏（滚动后浮现暖白磨砂底，与右侧微信胶囊严丝合缝对齐） -->
   <view
@@ -16,25 +17,25 @@
     </view>
   </view>
 
-  <!-- 顶部全幅维港实拍封面（点击可全屏缩放看大图） -->
+  <!-- 顶部封面和放大预览共用当前日期的图片 -->
   <view
     class="hero"
-    data-src="/pkg-hk-trip/images/harbour.jpg"
-    data-caption="维多利亚港夕阳与天星小轮实拍"
+    data-src="{{cover.photo}}"
+    data-caption="{{cover.caption}}"
     bindtap="onPreviewPhoto"
   >
-    <image class="hero-img" src="/pkg-hk-trip/images/harbour.jpg" mode="aspectFill"></image>
+    <image class="hero-img" src="{{cover.photo}}" mode="aspectFill"></image>
     <view class="hero-scrim"></view>
     <view class="hero-content">
       <view class="hero-top-row">
         <view class="countdown-pill">
           <view class="countdown-dot"></view>
-          <text>{{tripBadgeText}}</text>
+          <text>{{activeTab === 'overview' || activeTab === 'tips' ? tripBadgeText : cover.subtitle}}</text>
         </view>
         <text class="hero-meta-tag">双人行</text>
       </view>
-      <text class="hero-title">香港跨年 5 天 4 晚</text>
-      <text class="hero-sub">与你同行　/　OUR JOURNEY</text>
+      <text class="hero-title">{{cover.title}}</text>
+      <text class="hero-sub">{{activeTab === 'overview' || activeTab === 'tips' ? cover.subtitle : '香港跨年　/　HONG KONG'}}</text>
     </view>
   </view>
 
@@ -84,6 +85,41 @@
 
   <!-- ══════════════ ① 总览页 ══════════════ -->
   <view class="body" wx:if="{{activeTab === 'overview'}}">
+    <!-- 全程只展示香港的关键节点。点击地图或滑动地点卡片均可定位当天行程。 -->
+    <view class="atlas-frame" wx:if="{{atlas}}">
+      <view class="atlas {{atlasFull ? 'atlas-full' : ''}}">
+        <view wx:if="{{atlasFull}}" style="height: {{navBarHeight}}px;"></view>
+        <view class="atlas-head">
+          <text class="atlas-title">香港全景</text>
+          <text class="atlas-count">{{atlas.selected + 1}} / {{atlas.stops.length}}</text>
+          <view class="atlas-action" bindtap="onAtlasReset" hover-class="atlas-pressed">复位</view>
+          <view class="atlas-action atlas-size" bindtap="onAtlasSize" hover-class="atlas-pressed">{{atlasFull ? '收起' : '全屏 ↗'}}</view>
+        </view>
+        <view class="atlas-viewport">
+          <map wx:if="{{!showTaxiModal && !showCalcModal && !lightboxSrc}}"
+            id="journey-map" class="atlas-map"
+            latitude="{{atlas.center.latitude}}" longitude="{{atlas.center.longitude}}"
+            scale="11" include-points="{{atlas.bounds}}" markers="{{atlas.markers}}"
+            enable-scroll="{{true}}" enable-zoom="{{true}}" enable-rotate="{{false}}"
+            bindmarkertap="onAtlasPin" bindlabeltap="onAtlasPin" />
+        </view>
+        <swiper class="atlas-deck" current="{{atlas.selected}}" duration="230" circular="{{true}}" bindchange="onAtlasSwipe">
+          <swiper-item wx:for="{{atlas.stops}}" wx:key="key">
+            <view class="atlas-stop">
+              <view class="atlas-detail" data-id="{{item.dayId}}" bindtap="onOpenDay" hover-class="atlas-pressed">
+                <image class="atlas-thumb" mode="aspectFill" src="{{item.photo}}" />
+                <view class="atlas-copy">
+                  <text class="atlas-time">{{item.dayLabel}}　{{item.date}} · {{item.time}}</text>
+                  <view class="atlas-line"><text class="atlas-name">{{item.title}}</text><text class="atlas-chevron">›</text></view>
+                </view>
+              </view>
+              <view class="atlas-go" data-loc="{{item.loc}}" bindtap="onNavigate" hover-class="atlas-pressed">导航</view>
+            </view>
+          </swiper-item>
+        </swiper>
+      </view>
+    </view>
+
     <!-- 登机牌 + 酒店导航卡 -->
     <view class="boarding-card">
       <view class="boarding-flights">
@@ -244,25 +280,8 @@
       </view>
     </view>
 
-    <!-- 当日专属实拍头图（点击可全屏放大） -->
+    <!-- 主题照片已移到页首，保留当日提示和进度。 -->
     <view class="photo-card" wx:if="{{!showMap}}">
-      <view
-        class="photo-wrap"
-        data-src="{{currentDay.photo}}"
-        data-caption="{{currentDay.photoCaption}}"
-        bindtap="onPreviewPhoto"
-      >
-        <image class="day-photo" src="{{currentDay.photo}}" mode="aspectFill"></image>
-        <view class="photo-vignette"></view>
-        <view class="photo-zoom-hint">🔍 点图放大</view>
-        <view class="photo-overlay-bottom">
-          <text class="photo-day-chip">{{currentDay.dayLabel}} · {{currentDay.date}}</text>
-          <text class="photo-overlay-title">{{currentDay.title}}</text>
-          <text class="photo-overlay-cap">{{currentDay.photoCaption}}</text>
-        </view>
-      </view>
-
-      <!-- 当日出门必看一句话锦囊 -->
       <view class="morning-brief">
         <text class="morning-brief-icon">🎒</text>
         <text class="morning-brief-text">{{currentDay.morningBrief}}</text>
