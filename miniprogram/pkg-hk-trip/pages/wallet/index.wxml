@@ -1,0 +1,28 @@
+<view class="wallet" wx:if="{{current}}">
+  <view class="mast"><text>HONG KONG　/　香港</text><text>0{{active + 1}}　/　06</text></view>
+  <swiper class="deck" current="{{active}}" bindchange="onSlide" previous-margin="32rpx" next-margin="32rpx" duration="260">
+    <swiper-item wx:for="{{cards}}" wx:key="id">
+      <view class="ticket ticket-{{item.id}}">
+        <view class="stub"><text>{{item.kind}}　·　{{item.date}}</text><text>{{item.code}}</text></view>
+        <text class="destination">{{item.title}}</text>
+        <text class="main">{{item.main}}</text>
+        <text class="foot">{{item.note}}</text>
+      </view>
+    </swiper-item>
+  </swiper>
+  <view class="pick">
+    <view wx:for="{{cards}}" wx:key="id" class="pick-item {{index === active ? 'selected' : ''}}" bindtap="onSelectCard" data-index="{{index}}">{{item.kind}}</view>
+  </view>
+  <view class="paper">
+    <view class="line">
+      <text>我的凭证</text>
+      <view class="direction" wx:if="{{current.loc}}" bindtap="onLocation">打开导航 ↗</view>
+    </view>
+    <text class="hint">每张卡可添加 4 张图片，仅存本机，清理小程序数据后会丢失。请保留原件。</text>
+    <view wx:for="{{images[current.id]}}" wx:key="*this" class="receipt">
+      <view class="view-file" bindtap="onPreview" data-index="{{index}}">{{current.kind}} · 凭证 {{index + 1}}　↗</view>
+      <view class="delete" bindtap="onRemove" data-index="{{index}}">移除</view>
+    </view>
+    <view wx:if="{{!images[current.id] || images[current.id].length !== 4}}" class="add" bindtap="onAdd" hover-class="pressed">＋　添加票据或照片</view>
+  </view>
+</view>

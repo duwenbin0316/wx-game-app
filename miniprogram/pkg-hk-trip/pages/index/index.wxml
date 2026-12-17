@@ -34,11 +34,11 @@
         <text class="hero-meta-tag">双人行</text>
       </view>
       <text class="hero-title">香港跨年 5 天 4 晚</text>
-      <text class="hero-sub">国泰 CX947 / CX946 · 尖沙咀龙堡国际</text>
+      <text class="hero-sub">与你同行　/　OUR JOURNEY</text>
     </view>
   </view>
 
-  <!-- 悬浮随身三大实用按钮（4目的地打车卡 / 双向汇率算盘 / 同步分享给秋酱） -->
+  <!-- 悬浮随身三大实用按钮（4目的地打车卡 / 双向汇率算盘 / 旅行卡包） -->
   <view class="quick-dock">
     <view class="dock-btn" data-id="hotel" bindtap="onOpenTaxiCard">
       <text class="dock-icon">🚕</text>
@@ -50,10 +50,10 @@
       <text class="dock-label">汇率随手算</text>
     </view>
     <view class="dock-divider"></view>
-    <button class="dock-btn dock-btn-share" open-type="share">
-      <text class="dock-icon">📤</text>
-      <text class="dock-label dock-label-accent">分享给秋酱</text>
-    </button>
+    <view class="dock-btn" bindtap="onWallet">
+      <text class="dock-icon">🎫</text>
+      <text class="dock-label dock-label-accent">旅行卡包</text>
+    </view>
   </view>
 
   <!-- 一屏全显 7 格吸顶导航（零截断、无需横滑找 D5/锦囊） -->
@@ -72,17 +72,27 @@
     </view>
   </view>
 
+  <view class="pair-bar">
+    <view class="pair-info" bindtap="onManagePair" aria-role="button">
+      <view class="pair-dot {{hasRoom ? 'pair-dot-on' : ''}}"></view>
+      <text>{{syncStatus}}</text>
+      <text class="pair-arrow">›</text>
+    </view>
+    <button wx:if="{{canInvite}}" class="invite" open-type="share" data-invite="yes">邀请旅伴</button>
+    <view wx:else class="pair-tip" bindtap="onManagePair">{{hasRoom ? '管理同行' : '共享路线和打卡'}}</view>
+  </view>
+
   <!-- ══════════════ ① 总览页 ══════════════ -->
   <view class="body" wx:if="{{activeTab === 'overview'}}">
-    <!-- 登机牌 + 精准校准 GCJ-02 龙堡国际酒店导航卡 -->
+    <!-- 登机牌 + 酒店导航卡 -->
     <view class="boarding-card">
       <view class="boarding-flights">
         <view class="flight-col">
-          <text class="airport-code">XIY</text>
-          <text class="airport-sub">西安 T5 · G岛</text>
+          <text class="airport-code">去程</text>
+          <text class="airport-sub">{{flights.out.date}}</text>
         </view>
         <view class="flight-mid">
-          <text class="flight-code">CX947 / CX946</text>
+          <text class="flight-code">{{flights.out.number}} / {{flights.back.number}}</text>
           <view class="flight-line">
             <view class="flight-dot"></view>
             <view class="flight-dash"></view>
@@ -90,11 +100,11 @@
             <view class="flight-dash"></view>
             <view class="flight-dot"></view>
           </view>
-          <text class="flight-dates">12.30 15:55 去 · 01.03 11:05 返</text>
+          <text class="flight-dates">{{flights.out.time}} 去 · {{flights.back.time}} 返</text>
         </view>
         <view class="flight-col flight-col-right">
-          <text class="airport-code">HKG</text>
-          <text class="airport-sub">香港 T1</text>
+          <text class="airport-code">返程</text>
+          <text class="airport-sub">{{flights.back.date}}</text>
         </view>
       </view>
 
@@ -106,9 +116,9 @@
 
       <view class="boarding-bottom">
         <view class="boarding-hotel">
-          <text class="boarding-label">下榻酒店（已校准香港童军中心精确坐标）</text>
-          <text class="boarding-val">香港龙堡国际 B P International</text>
-          <text class="boarding-addr">九龙尖沙咀柯士甸道 8 号 · 前台 {{hotelInfo.phoneDisplay}}</text>
+          <text class="boarding-label">下榻酒店</text>
+          <text class="boarding-val">{{hotelInfo.enName}}</text>
+          <text class="boarding-addr">{{hotelInfo.cnAddress}} · 前台 {{hotelInfo.phoneDisplay}}</text>
         </view>
         <view class="hotel-btns">
           <view class="icon-circle-btn" bindtap="onCallHotel">
@@ -121,15 +131,15 @@
       </view>
 
       <view class="boarding-parking" wx:if="{{parkingNote}}">
-        <text class="boarding-parking-label">🚗 西安 T5 停车位：</text>
+        <text class="boarding-parking-label">🚗 停车位：</text>
         <text class="boarding-parking-val">{{parkingNote}}</text>
       </view>
     </view>
 
-    <!-- 龙堡国际 · 出门左右转方向罗盘（住店每天必用！） -->
+    <!-- 酒店 · 出门左右转方向罗盘（住店每天必用！） -->
     <view class="compass-card">
       <view class="compass-head">
-        <text class="compass-title">🧭 龙堡国际出门怎么走（防绕路必看）</text>
+        <text class="compass-title">🧭 酒店出门怎么走（防绕路必看）</text>
       </view>
       <view wx:for="{{hotelInfo.compass}}" wx:key="dir" class="compass-row">
         <view class="compass-main">
@@ -185,7 +195,7 @@
     <!-- 随身锦囊工具箱入口 -->
     <view class="toolbox-banner" data-id="tips" bindtap="onSelectTab">
       <view class="toolbox-left">
-        <text class="toolbox-title">🧰 行前清单 · T5 停车 · 美食导航 · 避坑锦囊</text>
+        <text class="toolbox-title">🧰 行前清单 · 机场停车 · 美食导航 · 避坑锦囊</text>
         <text class="toolbox-sub">行前准备已完成 {{doneCount}} / {{checklist.length}} 项</text>
       </view>
       <view class="toolbox-cta">
@@ -196,8 +206,46 @@
 
   <!-- ══════════════ ② 每日详情页（D1 - D5） ══════════════ -->
   <view class="body" wx:elif="{{activeTab !== 'tips'}}">
+    <view class="focus-card" wx:if="{{next}}">
+      <view class="focus-label">
+        <text>{{currentDay.dayLabel}}　/　{{next.label}}</text>
+        <text wx:if="{{!next.complete}}" class="focus-time">{{next.item.time}}</text>
+      </view>
+      <block wx:if="{{!next.complete}}">
+        <text class="focus-title">{{next.item.title}}</text>
+        <text class="focus-current" wx:if="{{next.current}}">上一项 · {{next.current}}</text>
+        <view class="focus-actions">
+          <view class="focus-action focus-main" bindtap="onToggleStep" data-id="{{next.item.id}}">✓　打卡</view>
+          <view class="focus-action" wx:if="{{next.item.loc}}" bindtap="onNavigate" data-loc="{{next.item.loc}}">打开导航　↗</view>
+        </view>
+      </block>
+    </view>
+    <view class="mode-switch">
+      <view class="mode-choice {{!showMap ? 'mode-active' : ''}}" bindtap="onChangeView" data-view="list">时间轴</view>
+      <view class="mode-choice {{showMap ? 'mode-active' : ''}}" bindtap="onChangeView" data-view="map">路线地图</view>
+    </view>
+
+    <view class="route-card" wx:if="{{showMap}}">
+      <view class="route-head">
+        <text>{{route.city === 'hkg' ? '香港' : '出发地'}} · {{route.stops.length}} 个地点</text>
+        <view wx:if="{{route.crossCity}}" class="city-toggle" bindtap="onMapCity">切换至{{route.city === 'hkg' ? '出发地' : '香港'}} ⇄</view>
+      </view>
+      <map wx:if="{{!showTaxiModal && !showCalcModal && !lightboxSrc}}" class="route-map"
+        latitude="{{route.center.latitude}}" longitude="{{route.center.longitude}}" scale="14"
+        markers="{{route.markers}}" include-points="{{route.bounds}}" polyline="{{route.lines}}"
+        bindmarkertap="onMarker" />
+      <view wx:else class="route-map"></view>
+      <text class="route-note">虚线仅示意游览顺序，点地点可打开导航。仅列出已有坐标的站点。</text>
+      <view class="route-stop" wx:for="{{route.stops}}" wx:key="key" data-loc="{{item}}" bindtap="onNavigate">
+        <text class="stop-number">{{index + 1}}</text>
+        <text class="stop-clock">{{item.time}}</text>
+        <text class="stop-place">{{item.name}}</text>
+        <text>↗</text>
+      </view>
+    </view>
+
     <!-- 当日专属实拍头图（点击可全屏放大） -->
-    <view class="photo-card">
+    <view class="photo-card" wx:if="{{!showMap}}">
       <view
         class="photo-wrap"
         data-src="{{currentDay.photo}}"
@@ -229,10 +277,10 @@
       </view>
     </view>
 
-    <!-- Day 1 专属：西安机场 T5 停车位速记 + 复制车载导航词 -->
+    <!-- Day 1 专属：机场停车位速记 + 复制车载导航词 -->
     <view class="memo-card" wx:if="{{currentDay.id === 'd1'}}">
       <view class="memo-head">
-        <text class="memo-title">🚗 T5 停车位速记（返程秒找车）</text>
+        <text class="memo-title">🚗 机场停车位速记（返程秒找车）</text>
         <view class="memo-actions">
           <view
             class="nav-pill-sm"
@@ -243,22 +291,22 @@
             <text>复制导航词</text>
           </view>
           <view class="nav-pill-sm nav-pill-dark" data-loc="{{t5ParkingLoc}}" bindtap="onNavigate">
-            <text>📍 导航P5</text>
+            <text>📍 导航</text>
           </view>
         </view>
       </view>
       <input
         class="memo-input"
-        placeholder="停好车顺手记一下，如：P5B 负2层 B-108"
+        placeholder="输入楼层、分区和车位号"
         placeholder-class="memo-placeholder"
         value="{{parkingNote}}"
-        bindinput="onParkingInput"
+        maxlength="64" bindinput="onParkingInput"
       />
     </view>
 
     <!-- Day 4 专属：落日顺序一键切换 -->
     <view class="switcher-card" wx:if="{{currentDay.id === 'd4'}}">
-      <text class="switcher-title">🌅 傍晚动线方案（点选即时切换下方时刻表）</text>
+      <text class="switcher-title">🌅 傍晚动线方案（同步更新地图和时刻表）</text>
       <view class="segment-wrap">
         <view
           class="segment-btn {{day4Mode === 'peakFirst' ? 'segment-btn-active' : ''}}"
@@ -279,11 +327,11 @@
       </view>
     </view>
 
-    <!-- Day 5 专属：去九龙站托运打车卡快捷唤起 + 返程 T5 停车位提醒 -->
+    <!-- Day 5 专属：去九龙站托运打车卡快捷唤起 + 返程 机场停车位提醒 -->
     <view class="memo-card" wx:if="{{currentDay.id === 'd5'}}">
       <view class="d5-quick-row">
         <view class="d5-quick-info">
-          <text class="memo-title">🚕 07:50 退房打车去九龙站</text>
+          <text class="memo-title">🚕 {{currentDay.items[0].time}} 退房打车</text>
           <text class="d5-quick-sub">上车点右侧亮繁体卡，防师傅误送高铁站</text>
         </view>
         <view class="nav-mini-btn" data-id="kowloon" bindtap="onOpenTaxiCard">
@@ -291,12 +339,68 @@
         </view>
       </view>
       <view class="d5-park-banner" wx:if="{{parkingNote}}">
-        <text>🅿️ 14:35 落地西安 T5 取车位置：{{parkingNote}}</text>
+        <text>🅿️ 返程取车位置：{{parkingNote}}</text>
       </view>
     </view>
 
+    <!-- Day 2 专属：跨年烟花 3 大机位选择器 + 散场步行回房导航 -->
+    <view class="extra-card" wx:if="{{currentDay.id === 'd2'}}">
+      <view class="panel-head">
+        <text class="panel-title">🎆 选定跨年烟花机位</text>
+        <text class="panel-meta">联动路线与时间</text>
+      </view>
+
+      <view class="nye-pills">
+        <view
+          wx:for="{{nyeSpots}}"
+          wx:key="id"
+          class="nye-pill {{selectedNyeId === item.id ? 'nye-pill-active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSelectNyeSpot"
+        >
+          <text class="nye-pill-name">{{item.name}}</text>
+          <text class="nye-pill-badge">{{item.badge}}</text>
+        </view>
+      </view>
+
+      <view class="nye-detail-box">
+        <view class="nye-detail-top">
+          <text class="nye-detail-title">{{selectedNyeSpot.name}}</text>
+          <view
+            class="nav-pill-sm nav-pill-dark"
+            data-loc="{{selectedNyeSpot.loc}}"
+            bindtap="onNavigate"
+          >
+            <text>📍 导航去机位</text>
+          </view>
+        </view>
+        <view class="nye-meta-line">
+          <text class="nye-k">到场：</text>
+          <text class="nye-v">{{selectedNyeSpot.arriveTime}}</text>
+        </view>
+        <view class="nye-meta-line">
+          <text class="nye-k">门票：</text>
+          <text class="nye-v">{{selectedNyeSpot.ticket}}</text>
+        </view>
+        <view class="nye-meta-line">
+          <text class="nye-k">体验：</text>
+          <text class="nye-v">{{selectedNyeSpot.pros}}</text>
+        </view>
+        <view class="nye-walk-box">
+          <view class="nye-walk-head">
+            <text class="nye-walk-title">🚶 散场步行回酒店</text>
+            <view class="nye-walk-nav" data-loc="{{hotelInfo.loc}}" bindtap="onNavigate">
+              <text>导航回酒店 ›</text>
+            </view>
+          </view>
+          <text class="nye-walk-desc">{{selectedNyeSpot.walkBack}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 贴士卡（Day 3） -->
     <!-- 竖向结构化时间轴（左侧圆圈可打卡，关键要素胶囊化一眼扫清） -->
-    <view class="timeline-card">
+    <view class="timeline-card" wx:if="{{!showMap}}">
       <view class="timeline-hint-bar">
         <text>💡 点左侧圆圈可标记「已打卡」，点「📍导航」直跳微信地图</text>
       </view>
@@ -361,62 +465,6 @@
       </view>
     </view>
 
-    <!-- Day 2 专属：跨年烟花 3 大机位选择器 + 散场步行回房导航 -->
-    <view class="extra-card" wx:if="{{currentDay.id === 'd2'}}">
-      <view class="panel-head">
-        <text class="panel-title">🎆 选定跨年烟花机位</text>
-        <text class="panel-meta">分享时同步你的选择</text>
-      </view>
-
-      <view class="nye-pills">
-        <view
-          wx:for="{{nyeSpots}}"
-          wx:key="id"
-          class="nye-pill {{selectedNyeId === item.id ? 'nye-pill-active' : ''}}"
-          data-id="{{item.id}}"
-          bindtap="onSelectNyeSpot"
-        >
-          <text class="nye-pill-name">{{item.name}}</text>
-          <text class="nye-pill-badge">{{item.badge}}</text>
-        </view>
-      </view>
-
-      <view class="nye-detail-box">
-        <view class="nye-detail-top">
-          <text class="nye-detail-title">{{selectedNyeSpot.name}}</text>
-          <view
-            class="nav-pill-sm nav-pill-dark"
-            data-loc="{{selectedNyeSpot.loc}}"
-            bindtap="onNavigate"
-          >
-            <text>📍 导航去机位</text>
-          </view>
-        </view>
-        <view class="nye-meta-line">
-          <text class="nye-k">到场：</text>
-          <text class="nye-v">{{selectedNyeSpot.arriveTime}}</text>
-        </view>
-        <view class="nye-meta-line">
-          <text class="nye-k">门票：</text>
-          <text class="nye-v">{{selectedNyeSpot.ticket}}</text>
-        </view>
-        <view class="nye-meta-line">
-          <text class="nye-k">体验：</text>
-          <text class="nye-v">{{selectedNyeSpot.pros}}</text>
-        </view>
-        <view class="nye-walk-box">
-          <view class="nye-walk-head">
-            <text class="nye-walk-title">🚶 00:15 散场步行回龙堡国际</text>
-            <view class="nye-walk-nav" data-loc="{{hotelInfo.loc}}" bindtap="onNavigate">
-              <text>导航回酒店 ›</text>
-            </view>
-          </view>
-          <text class="nye-walk-desc">{{selectedNyeSpot.walkBack}}</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 贴士卡（Day 3） -->
     <view class="tip-box" wx:if="{{currentDay.tipBox}}">
       <text class="tip-box-text">💡 {{currentDay.tipBox}}</text>
     </view>
@@ -503,20 +551,20 @@
       </view>
     </view>
 
-    <!-- 西安延平门自驾 & T5 停车 -->
+    <!-- 自驾 & 机场停车 -->
     <view class="panel-card">
       <view class="panel-head">
-        <text class="panel-title">🚗 延平门自驾 & T5 停车</text>
+        <text class="panel-title">🚗 自驾 & 机场停车</text>
         <view class="nav-pill-sm nav-pill-dark" data-loc="{{t5ParkingLoc}}" bindtap="onNavigate">
-          <text>📍 导航P5</text>
+          <text>📍 导航</text>
         </view>
       </view>
       <input
         class="memo-input memo-input-gap"
-        placeholder="记录 T5 车位号（如 P5B 负2层 B-108）"
+        placeholder="输入楼层、分区和车位号"
         placeholder-class="memo-placeholder"
         value="{{parkingNote}}"
-        bindinput="onParkingInput"
+        maxlength="64" bindinput="onParkingInput"
       />
       <view wx:for="{{parkingOptions}}" wx:key="name" class="extra-row">
         <view class="extra-row-head">
@@ -541,9 +589,9 @@
     </view>
   </view>
 
-  <!-- 底部大分享按钮（自动打包你的机位/落日方案/停车位号同步给秋酱） -->
+  <!-- 普通分享仅定位到当前页 -->
   <view class="footer-share-wrap">
-    <button class="footer-share-btn" open-type="share">📤 把攻略与已选方案同步分享给秋酱</button>
+    <button class="footer-share-btn" open-type="share">分享当前攻略页</button>
   </view>
 
   <!-- ══════════════ 弹层 1：4 目的地香港繁体打车卡 ══════════════ -->

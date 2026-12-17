@@ -17,7 +17,8 @@
       "root": "pkg-hk-trip",
       "name": "hkTrip",
       "pages": [
-        "pages/index/index"
+        "pages/index/index",
+        "pages/wallet/index"
       ]
     }
   ],

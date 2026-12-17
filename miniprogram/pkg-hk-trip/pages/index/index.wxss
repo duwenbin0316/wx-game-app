@@ -204,22 +204,6 @@ page {
   opacity: 0.65;
 }
 
-button.dock-btn-share {
-  width: auto !important;
-  min-height: 0 !important;
-  padding: 8rpx 0 !important;
-  margin: 0 !important;
-  background: transparent !important;
-  border-radius: 0;
-  font-size: 24rpx;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.dock-btn-share::after {
-  border: none;
-}
-
 .dock-icon {
   font-size: 28rpx;
 }
@@ -510,7 +494,7 @@ button.dock-btn-share {
   font-weight: 700;
 }
 
-/* ── 龙堡国际出门方向罗盘卡 ── */
+/* ── 酒店出门方向罗盘卡 ── */
 .compass-card {
   background: #FFFFFF;
   border-radius: 26rpx;
@@ -1918,3 +1902,63 @@ button.footer-share-btn::after {
   font-size: 22rpx;
   color: rgba(255, 255, 255, 0.6);
 }
+
+/* 同行与每日计划 */
+.pair-bar, .pair-info, .focus-label, .focus-actions, .mode-switch, .route-head, .route-stop {
+  display: flex;
+  align-items: center;
+}
+.pair-bar {
+  padding: 12rpx 34rpx 0;
+  justify-content: space-between;
+  color: #214c52;
+  font-size: 25rpx;
+}
+.pair-info { gap: 12rpx; min-height: 66rpx; font-weight: 600; }
+.pair-arrow { font-size: 34rpx; }
+.pair-tip { color: #6b6259; padding: 14rpx 0; font-size: 24rpx; }
+.pair-dot { width: 14rpx; height: 14rpx; border-radius: 50%; background: #c88045; }
+.pair-dot-on { background: #27836d; }
+button.invite {
+  margin: 0 !important;
+  width: auto !important;
+  min-height: 0 !important;
+  padding: 12rpx 24rpx !important;
+  border-radius: 32rpx;
+  color: white;
+  font-size: 25rpx;
+  line-height: 1.5;
+  background: #174e52;
+}
+.focus-card {
+  background: linear-gradient(115deg, #14253b, #174b53);
+  padding: 30rpx 32rpx;
+  border-radius: 26rpx;
+  color: #fff;
+}
+.focus-label { font-size: 25rpx; color: #fbd39c; justify-content: space-between; }
+.focus-time { font: bold 37rpx monospace; }
+.focus-title { display: block; padding: 16rpx 0 6rpx; font-weight: 650; font-size: 34rpx; }
+.focus-current { display: block; color: #c5dade; font-size: 23rpx; padding-top: 8rpx; }
+.focus-actions { padding-top: 24rpx; gap: 18rpx; }
+.focus-action {
+  padding: 16rpx 30rpx;
+  background: rgba(255,255,255,.13);
+  font-size: 26rpx;
+  border-radius: 13rpx;
+  font-weight: 600;
+}
+.focus-main { color: #14253b; background: #fae2ba; }
+.mode-switch { margin: 22rpx 0; padding: 7rpx; background: #eae5dc; border-radius: 18rpx; }
+.mode-choice { flex: 1; padding: 17rpx 0; font-size: 27rpx; text-align: center; color: #645d55; }
+.mode-active { color: #162c42; background: white; font-weight: 650; border-radius: 14rpx; }
+.route-card { background: white; border-radius: 24rpx; overflow: hidden; margin-bottom: 24rpx; }
+.route-head { justify-content: space-between; padding: 22rpx 26rpx; font-size: 29rpx; font-weight: 600; }
+.city-toggle { font-size: 26rpx; color: #97502b; padding: 10rpx; }
+.route-map { width: 100%; height: 550rpx; background: #e4ece9; }
+.route-note { display: block; padding: 20rpx 24rpx; font-size: 23rpx; color: #66625b; line-height: 1.6; }
+.route-stop { gap: 14rpx; margin: 0 24rpx; padding: 24rpx 0; border-top: 1rpx solid #eee9df; font-size: 27rpx; }
+.stop-number { border-radius: 50%; width: 42rpx; line-height: 42rpx; text-align: center; background: #173c4a; color: white; font-size: 24rpx; }
+.stop-clock { color: #9d4c29; font: 26rpx monospace; }
+.stop-place { flex: 1; }
+.route-stop:active, .focus-action:active, .pair-info:active { opacity: .7; }

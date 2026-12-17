@@ -1031,6 +1031,8 @@ const respondUndo = async (event) => {
 // Cloud function entry
 exports.main = async (event, context) => {
   switch (event.type) {
+    case "hkJourney":
+      return require('./hk-journey')(db, cloud.getWXContext().OPENID, event);
     case "getOpenId":
       return await getOpenId();
     case "getMiniProgramCode":

@@ -1,0 +1,107 @@
+const { DAYS, DAY4_EVENING, NYE_SPOTS } = require('../../data/trip-data');
+
+const arrival = { harbour: '21:00', westk: '20:00', avenue: '18:30' };
+const spots = NYE_SPOTS.map(spot => ({ ...spot, planTime: arrival[spot.id] }));
+
+// 复用已有攻略里的航班和日期，展示层不再重复存放预订信息。
+function flight(day, stepId, returning) {
+  const step = day.items.find(item => item.id === stepId);
+  const flightNo = step.title.match(/[A-Z]{2}\d{3,4}/);
+  const info = step.chips.find(chip => chip.includes(returning ? '落地' : '起飞')) || '';
+  const times = info.match(/\d{2}:\d{2}/g) || [];
+  return {
+    number: flightNo ? flightNo[0] : step.tag,
+    date: day.date.split(' ')[0],
+    time: returning ? step.time : times[0] || step.time,
+    arrival: times[returning ? 0 : 1] || '待确认'
+  };
+}
+
+const flights = { out: flight(DAYS[0], 'd1-2', false), back: flight(DAYS[4], 'd5-4', true) };
+
+// 按行程所在地 UTC+8 计算日期，避免手机时区影响跨年。
+function clock(now = Date.now()) {
+  const local = new Date(now + 8 * 3600000);
+  const date = local.toISOString().slice(0, 10);
+  const today = DAYS.find(day => day.dateStr === date);
+  const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
+  const left = (Date.parse(DAYS[0].dateStr) - Date.parse(date)) / 86400000;
+  const text = today ? '旅途中 · ' + today.dayLabel
+    : left > 0 ? '距出发还有 ' + left + ' 天' : flights.out.date + ' – ' + flights.back.date;
+  return { text, minutes, date, liveDayId: today ? today.id : '' };
+}
+
+function project(day, mode, spot) {
+  if (day.id === 'd2') {
+    const items = day.items.map(item => {
+      if (item.id === 'd2-5') {
+        return { ...item, time: '16:15', title: '返回九龙 · 休整用餐',
+          chips: ['预留交通管制时间', '充电与保暖'],
+          desc: spot.id === 'avenue' ? '回酒店后提前用餐，预留步行和排队时间，计划 18:30 抵达。'
+            : '先回酒店，再在附近吃晚饭。按所选观赏位安排出发，留意当日人流管制。' };
+      }
+      if (item.id !== 'd2-6') return item;
+      return { ...item, time: spot.planTime, loc: spot.loc, title: '跨年倒数 · ' + spot.name,
+        chips: [spot.arriveTime, '计划到场时间'], desc: '活动、开放范围和入场要求以当日公告为准。' + spot.walkBack };
+    });
+    return { ...day, items, highlights: [...day.highlights.slice(0, 2), spot.planTime + ' ' + spot.name],
+      shortDesc: '坚尼地城 → 铜锣湾 → ' + spot.name, morningBrief: '计划 ' + spot.planTime + ' 抵达' + spot.name + '。' + day.morningBrief };
+  }
+  if (day.id !== 'd4') return day;
+  const items = day.items.concat(DAY4_EVENING[mode]);
+  if (mode === 'peakFirst') return { ...day, items };
+  return { ...day, items, title: '天星小轮 · 落日飞车 · 山顶夜景',
+    highlights: [day.highlights[0], '17:05 H2K 追晚霞', '卢吉道夜景'],
+    shortDesc: '天星小轮 → 中环 → H2K → 太平山顶',
+    morningBrief: '先坐敞篷巴士，再上山看夜景。' + day.morningBrief };
+}
+
+function buildDays(mode, nyeId, steps) {
+  const spot = spots.find(s => s.id === nyeId) || spots[0];
+  return DAYS.map(raw => {
+    const day = project(raw, mode, spot);
+    const items = day.items.map(it => ({ ...it, done: !!steps[it.id] }));
+    const doneCount = items.filter(item => item.done).length;
+    return { ...day, items, doneCount, totalCount: items.length,
+      percent: Math.round(doneCount * 100 / items.length) };
+  });
+}
+
+function nextStop(day, now) {
+  if (!day) return null;
+  const remaining = day.items.filter(it => !it.done);
+  if (!remaining.length) return { complete: true, label: '当天行程已全部打卡' };
+  const live = day.id === now.liveDayId;
+  function delta(it) {
+    const [hours, minutes] = it.time.split(':').map(Number);
+    return hours * 60 + minutes - now.minutes;
+  }
+  const upcoming = live && remaining.find(it => delta(it) >= 0);
+  const item = upcoming || (live ? remaining[remaining.length - 1] : remaining[0]);
+  const wait = delta(item);
+  const label = !live ? '下一站' : wait < 0 ? '今天最后一项待打卡' : wait === 0
+    ? '已到计划时间' : '距计划时间 ' + (wait >= 60 ? Math.floor(wait / 60) + ' 小时 ' : '') + (wait % 60) + ' 分钟';
+  const active = live && day.items.filter(it => delta(it) < 0).pop();
+  return { item, label, current: active && !active.done && active !== item ? active.title : '' };
+}
+
+// 只连接同城的有效坐标。跨城段分开显示，避免地图被拉到全国尺度。
+function routeFor(day, city) {
+  const points = day.items.filter(it => it.loc).map(it => ({
+    ...it.loc, time: it.time, key: it.id, city: it.loc.latitude > 30 ? 'xiy' : 'hkg'
+  }));
+  const stops = points.filter(p => p.city === city);
+  const markers = stops.map((p, i) => ({
+    id: i + 1, latitude: p.latitude, longitude: p.longitude,
+    iconPath: '/pkg-hk-trip/images/stop.png', width: 24, height: 24,
+    anchor: { x: 0.5, y: 0.5 },
+    label: { content: String(i + 1), fontSize: 12, color: '#ffffff',
+      anchorX: -3.5, anchorY: -7, textAlign: 'center' }
+  }));
+  const coords = stops.map(({ latitude, longitude }) => ({ latitude, longitude }));
+  return { stops, markers, city, crossCity: points.length !== stops.length,
+    center: coords[0] || points[0], bounds: coords.length > 1 ? coords : [],
+    lines: coords.length > 1 ? [{ points: coords, color: '#B94F2AFF', width: 4, dottedLine: true }] : [] };
+}
+
+module.exports = { flights, spots, clock, buildDays, nextStop, routeFor };

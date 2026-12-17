@@ -3,9 +3,6 @@ const {
   HOTEL_INFO,
   TAXI_CARDS,
   T5_PARKING_LOC,
-  NYE_SPOTS,
-  DAY4_EVENING,
-  DAYS,
   PARKING_OPTIONS,
   FOOD_GROUPS,
   HK_QUICK_TIPS,
@@ -14,41 +11,30 @@ const {
   DEFAULT_CHECKLIST
 } = require('../../data/trip-data.js');
 
-const STORAGE_CHECKLIST = 'hk_trip_checklist_v1';
-const STORAGE_STEPS = 'hk_trip_steps_v1';
-const STORAGE_PREFS = 'hk_trip_prefs_v1';
+const { flights, spots: NYE_SPOTS, clock, buildDays, nextStop, routeFor } = require('./plan');
+const companion = require('./companion');
 const HKD_RATE = 0.93;
 
-function computeTripBanner() {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const start = new Date(2026, 11, 30).getTime();
-  const end = new Date(2027, 0, 3).getTime();
-  const dayMs = 24 * 3600 * 1000;
-
-  if (today < start) {
-    const left = Math.round((start - today) / dayMs);
-    return { text: `距出发还有 ${left} 天`, liveDayId: '' };
-  }
-  if (today <= end) {
-    const idx = Math.round((today - start) / dayMs);
-    return { text: `正在香港 · Day ${idx + 1}`, liveDayId: `d${idx + 1}` };
-  }
-  return { text: '2026.12.30 – 2027.01.03', liveDayId: '' };
-}
-
 Page({
+  ...companion,
   data: {
     navTop: 48,
     navHeight: 32,
     navBarHeight: 88,
     isScrolled: false,
     canGoBack: true,
-    tripBadgeText: '2026.12.30 – 2027.01.03',
+    flights,
+    tripBadgeText: '',
     liveDayId: '',
 
     tabs: TABS,
     activeTab: 'overview',
+    showMap: false,
+    route: null,
+    next: null,
+    syncStatus: '',
+    canInvite: false,
+    hasRoom: false,
 
     hotelInfo: HOTEL_INFO,
     taxiCards: TAXI_CARDS,
@@ -92,7 +78,32 @@ Page({
   onLoad(options) {
     this._scrollTopNow = 0;
     this._initCustomNav();
-    this._loadState(options || {});
+    const params = options || {};
+    this._restoreJourney(params);
+    const tab = TABS.some(t => t.id === params.tab) ? params.tab : clock().liveDayId || 'overview';
+    this._renderPlan(tab);
+  },
+
+  onShow() {
+    this._refreshClock();
+    this._syncJourney();
+    clearInterval(this._poll);
+    this._poll = setInterval(() => {
+      this._refreshClock();
+      this._syncJourney();
+    }, 5000);
+  },
+
+  onHide() {
+    clearInterval(this._poll);
+    clearTimeout(this._editTimer);
+    if (Object.keys(this._session.pending).length) this._syncJourney();
+  },
+
+  onUnload() {
+    this._disposed = true;
+    clearInterval(this._poll);
+    clearTimeout(this._editTimer);
   },
 
   _initCustomNav() {
@@ -130,127 +141,73 @@ Page({
     }
   },
 
-  _loadState(options) {
-    const savedChecklist = wx.getStorageSync(STORAGE_CHECKLIST) || {};
-    const savedSteps = wx.getStorageSync(STORAGE_STEPS) || {};
-    const savedPrefs = wx.getStorageSync(STORAGE_PREFS) || {};
-
-    this._doneStepsMap = savedSteps;
-
-    // 支持从分享卡片 URL 同步对方的方案选择（nye / d4 / park / checks）
-    let syncedFromShare = false;
-    let selectedNyeId = NYE_SPOTS.some(s => s.id === savedPrefs.nyeId) ? savedPrefs.nyeId : 'harbour';
-    if (options.nye && NYE_SPOTS.some(s => s.id === options.nye) && options.nye !== selectedNyeId) {
-      selectedNyeId = options.nye;
-      syncedFromShare = true;
-    }
-
-    let day4Mode = savedPrefs.day4Mode === 'busFirst' ? 'busFirst' : 'peakFirst';
-    if (options.d4 && (options.d4 === 'busFirst' || options.d4 === 'peakFirst') && options.d4 !== day4Mode) {
-      day4Mode = options.d4;
-      syncedFromShare = true;
-    }
-
-    let parkingNote = typeof savedPrefs.parkingNote === 'string' ? savedPrefs.parkingNote : '';
-    if (options.park) {
-      const decodedPark = decodeURIComponent(options.park);
-      if (decodedPark && decodedPark !== parkingNote) {
-        parkingNote = decodedPark;
-        syncedFromShare = true;
-      }
-    }
-
-    if (options.chk) {
-      const ids = options.chk.split(',').filter(Boolean);
-      ids.forEach(cid => {
-        if (!savedChecklist[cid]) {
-          savedChecklist[cid] = true;
-          syncedFromShare = true;
-        }
-      });
-      wx.setStorageSync(STORAGE_CHECKLIST, savedChecklist);
-    }
-
-    if (syncedFromShare) {
-      this._savePrefs({ nyeId: selectedNyeId, day4Mode, parkingNote });
-    }
-
-    const checklist = DEFAULT_CHECKLIST.map(item => ({
-      ...item,
-      done: typeof savedChecklist[item.id] === 'boolean' ? savedChecklist[item.id] : false
-    }));
-    const doneCount = checklist.filter(item => item.done).length;
-
-    const banner = computeTripBanner();
-    const initTab = options.tab && TABS.some(t => t.id === options.tab)
-      ? options.tab
-      : (banner.liveDayId || 'overview');
-
-    this.setData({
-      checklist,
-      doneCount,
-      selectedNyeId,
-      selectedNyeSpot: NYE_SPOTS.find(s => s.id === selectedNyeId) || NYE_SPOTS[0],
-      day4Mode,
-      parkingNote,
-      tripBadgeText: banner.text,
-      liveDayId: banner.liveDayId
-    });
-
-    this._rebuildDays(initTab);
-
-    if (syncedFromShare) {
-      setTimeout(() => {
-        wx.showToast({ title: '已同步分享方案', icon: 'none' });
-      }, 300);
-    }
-  },
-
-  _rebuildDays(targetTab) {
-    const mode = this.data.day4Mode;
-    const stepsMap = this._doneStepsMap || {};
-    let totalStepsDone = 0;
-    let totalStepsAll = 0;
-
-    const daysView = DAYS.map(day => {
-      const rawItems = day.id === 'd4'
-        ? day.items.concat(DAY4_EVENING[mode])
-        : day.items;
-      const items = rawItems.map(it => ({
-        ...it,
-        done: !!stepsMap[it.id]
-      }));
-      const done = items.filter(it => it.done).length;
-      const total = items.length;
-      const percent = total > 0 ? Math.round((done / total) * 100) : 0;
-      totalStepsDone += done;
-      totalStepsAll += total;
-      return {
-        ...day,
-        items,
-        doneCount: done,
-        totalCount: total,
-        percent
-      };
-    });
-
-    const activeTab = targetTab || this.data.activeTab;
-    const dayIdx = daysView.findIndex(d => d.id === activeTab);
-    const resolvedIdx = dayIdx >= 0 ? dayIdx : this.data.currentDayIndex;
-
-    this.setData({
-      daysView,
+  _renderPlan(activeTab = this.data.activeTab) {
+    const state = this._session.state;
+    const days = buildDays(state.day4Mode, state.nyeId, state);
+    const index = days.findIndex(day => day.id === activeTab);
+    const currentDay = days[index >= 0 ? index : 0];
+    const checklist = DEFAULT_CHECKLIST.map(item => ({ ...item, done: !!state[item.id] }));
+    const now = clock();
+    const spot = NYE_SPOTS.find(item => item.id === state.nyeId) || NYE_SPOTS[0];
+    const patch = {
       activeTab,
-      currentDay: daysView[resolvedIdx] || daysView[0],
-      currentDayIndex: resolvedIdx >= 0 ? resolvedIdx : 0,
-      totalStepsDone,
-      totalStepsAll
-    });
+      currentDayIndex: Math.max(index, 0),
+      currentDay,
+      daysView: days.map(({ items, ...summary }) => summary),
+      totalStepsDone: days.reduce((total, day) => total + day.doneCount, 0),
+      totalStepsAll: days.reduce((total, day) => total + day.totalCount, 0),
+      checklist,
+      doneCount: checklist.filter(item => item.done).length,
+      selectedNyeId: spot.id,
+      selectedNyeSpot: spot,
+      day4Mode: state.day4Mode,
+      parkingNote: state.parkingNote,
+      tripBadgeText: now.text,
+      liveDayId: now.liveDayId,
+      next: nextStop(currentDay, now)
+    };
+    if (this.data.showMap && index >= 0) {
+      const sameDay = activeTab === this.data.activeTab;
+      const city = sameDay && this.data.route ? this.data.route.city : 'hkg';
+      patch.route = routeFor(currentDay, city);
+    } else {
+      patch.showMap = false;
+    }
+    this._clockKey = now.date + ':' + now.minutes;
+    this.setData(patch);
   },
 
-  _savePrefs(partial) {
-    const prev = wx.getStorageSync(STORAGE_PREFS) || {};
-    wx.setStorageSync(STORAGE_PREFS, { ...prev, ...partial });
+  _refreshClock() {
+    const now = clock();
+    const key = now.date + ':' + now.minutes;
+    if (this._clockKey === key) return;
+    this._clockKey = key;
+    const { liveDayId, activeTab } = this.data;
+    if (now.liveDayId && liveDayId !== now.liveDayId && (activeTab === liveDayId || activeTab === 'overview')) {
+      this._renderPlan(now.liveDayId);
+      return;
+    }
+    this.setData({ tripBadgeText: now.text, liveDayId: now.liveDayId, next: nextStop(this.data.currentDay, now) });
+  },
+
+  onChangeView(event) {
+    const showMap = event.currentTarget.dataset.view === 'map';
+    this.setData({ showMap, route: showMap ? routeFor(this.data.currentDay, 'hkg') : null });
+  },
+
+  onMapCity() {
+    const city = this.data.route.city === 'hkg' ? 'xiy' : 'hkg';
+    this.setData({ route: routeFor(this.data.currentDay, city) });
+  },
+
+  onMarker(event) {
+    const id = event.markerId || (event.detail && event.detail.markerId);
+    const loc = this.data.route.stops[Number(id) - 1];
+    if (loc) this._openLocation(loc);
+  },
+
+  onWallet() {
+    wx.navigateTo({ url: '/pkg-hk-trip/pages/wallet/index' });
   },
 
   _haptic() {
@@ -302,13 +259,8 @@ Page({
   },
 
   _switchTab(id) {
-    const dayIdx = this.data.daysView.findIndex(d => d.id === id);
-    const patch = { activeTab: id };
-    if (dayIdx >= 0) {
-      patch.currentDay = this.data.daysView[dayIdx];
-      patch.currentDayIndex = dayIdx;
-    }
-    this.setData(patch);
+    if (!TABS.some(tab => tab.id === id)) return;
+    this._renderPlan(id);
 
     // 若用户已经向下滚动越过封面，则切换 Tab 时停留在吸顶导航栏正下方，不突兀弹回最顶封面
     const targetTop = this._scrollTopNow > this._heroCollapseScrollPx
@@ -319,65 +271,44 @@ Page({
     }
   },
 
-  // ── 行程节点打卡 ──
   onToggleStep(e) {
     const id = e.currentTarget.dataset.id;
-    if (!id) return;
+    if (!this.data.currentDay.items.some(it => it.id === id)) return;
     this._haptic();
-    this._doneStepsMap[id] = !this._doneStepsMap[id];
-    wx.setStorageSync(STORAGE_STEPS, this._doneStepsMap);
-    this._rebuildDays(this.data.activeTab);
+    this._editJourney(id, !this._session.state[id]);
   },
 
-  // ── 12.31 跨年机位切换 ──
   onSelectNyeSpot(e) {
     const id = e.currentTarget.dataset.id;
-    if (!id || id === this.data.selectedNyeId) return;
+    if (!NYE_SPOTS.some(s => s.id === id) || id === this.data.selectedNyeId) return;
     this._haptic();
-    const spot = NYE_SPOTS.find(s => s.id === id) || NYE_SPOTS[0];
-    this._savePrefs({ nyeId: id });
-    this.setData({
-      selectedNyeId: id,
-      selectedNyeSpot: spot
-    });
+    this._editJourney('nyeId', id);
   },
 
-  // ── Day 4 落日顺序切换 ──
   onSelectDay4Mode(e) {
     const mode = e.currentTarget.dataset.mode;
-    if (!mode || mode === this.data.day4Mode) return;
+    if (!['peakFirst', 'busFirst'].includes(mode) || mode === this.data.day4Mode) return;
     this._haptic();
-    this._savePrefs({ day4Mode: mode });
-    this.setData({ day4Mode: mode });
-    this._rebuildDays(this.data.activeTab);
+    this._editJourney('day4Mode', mode);
   },
 
-  // ── 西安 T5 停车位号备忘 ──
   onParkingInput(e) {
-    const val = e.detail.value;
-    this._savePrefs({ parkingNote: val });
-    this.setData({ parkingNote: val });
+    this._editJourney('parkingNote', e.detail.value.slice(0, 64));
   },
 
-  // ── 行前清单勾选 ──
   onToggleCheck(e) {
     const id = e.currentTarget.dataset.id;
+    if (!DEFAULT_CHECKLIST.some(it => it.id === id)) return;
     this._haptic();
-    const checklist = this.data.checklist.map(item => (
-      item.id === id ? { ...item, done: !item.done } : item
-    ));
-    const doneCount = checklist.filter(item => item.done).length;
-    const map = {};
-    checklist.forEach(item => {
-      map[item.id] = item.done;
-    });
-    wx.setStorageSync(STORAGE_CHECKLIST, map);
-    this.setData({ checklist, doneCount });
+    this._editJourney(id, !this._session.state[id]);
   },
 
   // ── 一键精准 GCJ-02 微信地图导航 ──
   onNavigate(e) {
-    const loc = e.currentTarget.dataset.loc;
+    this._openLocation(e.currentTarget.dataset.loc);
+  },
+
+  _openLocation(loc) {
     if (!loc || !loc.latitude || !loc.longitude) return;
     this._haptic();
     wx.openLocation({
@@ -385,11 +316,12 @@ Page({
       longitude: Number(loc.longitude),
       name: loc.name || '目的地',
       address: loc.address || '',
-      scale: 17
+      scale: 17,
+      fail: () => wx.showToast({ title: '暂时无法打开地图', icon: 'none' })
     });
   },
 
-  // ── 一键拨打龙堡国际前台电话 ──
+  // ── 一键拨打酒店前台电话 ──
   onCallHotel() {
     this._haptic();
     wx.makePhoneCall({
@@ -500,32 +432,10 @@ Page({
 
   noop() {},
 
-  onShareAppMessage() {
-    const checkedIds = this.data.checklist
-      .filter(it => it.done)
-      .map(it => it.id)
-      .join(',');
-    const params = [
-      `tab=${this.data.activeTab}`,
-      `nye=${this.data.selectedNyeId}`,
-      `d4=${this.data.day4Mode}`
-    ];
-    if (this.data.parkingNote) {
-      params.push(`park=${encodeURIComponent(this.data.parkingNote)}`);
-    }
-    if (checkedIds) {
-      params.push(`chk=${checkedIds}`);
-    }
-    return {
-      title: '香港跨年 5 天 4 晚双人行攻略（含路线导航 & 打车卡）',
-      path: `/pkg-hk-trip/pages/index/index?${params.join('&')}`,
-      imageUrl: '/pkg-hk-trip/images/harbour.jpg'
-    };
-  },
-
   onShareTimeline() {
     return {
-      title: '香港跨年 5 天 4 晚双人行攻略（12.30–1.3）',
+      title: '香港跨年 5 天 4 晚双人行攻略',
+      query: 'tab=' + this.data.activeTab,
       imageUrl: '/pkg-hk-trip/images/harbour.jpg'
     };
   }
