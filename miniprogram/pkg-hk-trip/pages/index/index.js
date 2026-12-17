@@ -1,12 +1,15 @@
 const {
   TABS,
   HOTEL_INFO,
+  TAXI_CARDS,
   T5_PARKING_LOC,
   NYE_SPOTS,
   DAY4_EVENING,
   DAYS,
   PARKING_OPTIONS,
   FOOD_GROUPS,
+  HK_QUICK_TIPS,
+  PRICE_REFS,
   BUDGET_ITEMS,
   DEFAULT_CHECKLIST
 } = require('../../data/trip-data.js');
@@ -46,9 +49,12 @@ Page({
 
     tabs: TABS,
     activeTab: 'overview',
-    tabScrollInto: 'tab-overview',
 
     hotelInfo: HOTEL_INFO,
+    taxiCards: TAXI_CARDS,
+    activeTaxiId: 'hotel',
+    activeTaxiCard: TAXI_CARDS[0],
+
     t5ParkingLoc: T5_PARKING_LOC,
     daysView: [],
     currentDay: null,
@@ -63,6 +69,8 @@ Page({
 
     parkingOptions: PARKING_OPTIONS,
     foodGroups: FOOD_GROUPS,
+    hkQuickTips: HK_QUICK_TIPS,
+    priceRefs: PRICE_REFS,
     budgetItems: BUDGET_ITEMS,
 
     checklist: DEFAULT_CHECKLIST,
@@ -70,31 +78,41 @@ Page({
     totalStepsDone: 0,
     totalStepsAll: 0,
 
-    // 快捷弹层：酒店打车卡 / 汇率随手算
+    // 弹层：多目的地打车卡 / 双向汇率算盘 / 全屏看图灯箱
     showTaxiModal: false,
     showCalcModal: false,
-    calcHkd: '100',
-    calcRmb: '93.0',
-    calcPresets: ['50', '100', '200', '500', '1000']
+    calcDirection: 'hkd2rmb',
+    calcInput: '100',
+    calcOutput: '93.0',
+
+    lightboxSrc: '',
+    lightboxCaption: ''
   },
 
   onLoad(options) {
+    this._scrollTopNow = 0;
     this._initCustomNav();
-    this._loadState(options);
+    this._loadState(options || {});
   },
 
   _initCustomNav() {
     let navTop = 48;
     let navHeight = 32;
+    let windowWidth = 375;
     try {
+      const sys = wx.getSystemInfoSync();
+      if (sys && sys.windowWidth) {
+        windowWidth = sys.windowWidth;
+      }
       const rect = wx.getMenuButtonBoundingClientRect();
       if (rect && rect.top > 0) {
         navTop = rect.top;
         navHeight = rect.height;
       }
     } catch (e) {
-      // keep safe defaults
+      // fallback defaults
     }
+    this._heroCollapseScrollPx = Math.max(120, Math.round((500 * windowWidth) / 750 - (navTop + navHeight + 10)));
     const pages = getCurrentPages();
     this.setData({
       navTop,
@@ -105,6 +123,7 @@ Page({
   },
 
   onPageScroll(e) {
+    this._scrollTopNow = e.scrollTop;
     const scrolled = e.scrollTop > 140;
     if (scrolled !== this.data.isScrolled) {
       this.setData({ isScrolled: scrolled });
@@ -118,22 +137,54 @@ Page({
 
     this._doneStepsMap = savedSteps;
 
+    // 支持从分享卡片 URL 同步对方的方案选择（nye / d4 / park / checks）
+    let syncedFromShare = false;
+    let selectedNyeId = NYE_SPOTS.some(s => s.id === savedPrefs.nyeId) ? savedPrefs.nyeId : 'harbour';
+    if (options.nye && NYE_SPOTS.some(s => s.id === options.nye) && options.nye !== selectedNyeId) {
+      selectedNyeId = options.nye;
+      syncedFromShare = true;
+    }
+
+    let day4Mode = savedPrefs.day4Mode === 'busFirst' ? 'busFirst' : 'peakFirst';
+    if (options.d4 && (options.d4 === 'busFirst' || options.d4 === 'peakFirst') && options.d4 !== day4Mode) {
+      day4Mode = options.d4;
+      syncedFromShare = true;
+    }
+
+    let parkingNote = typeof savedPrefs.parkingNote === 'string' ? savedPrefs.parkingNote : '';
+    if (options.park) {
+      const decodedPark = decodeURIComponent(options.park);
+      if (decodedPark && decodedPark !== parkingNote) {
+        parkingNote = decodedPark;
+        syncedFromShare = true;
+      }
+    }
+
+    if (options.chk) {
+      const ids = options.chk.split(',').filter(Boolean);
+      ids.forEach(cid => {
+        if (!savedChecklist[cid]) {
+          savedChecklist[cid] = true;
+          syncedFromShare = true;
+        }
+      });
+      wx.setStorageSync(STORAGE_CHECKLIST, savedChecklist);
+    }
+
+    if (syncedFromShare) {
+      this._savePrefs({ nyeId: selectedNyeId, day4Mode, parkingNote });
+    }
+
     const checklist = DEFAULT_CHECKLIST.map(item => ({
       ...item,
       done: typeof savedChecklist[item.id] === 'boolean' ? savedChecklist[item.id] : false
     }));
     const doneCount = checklist.filter(item => item.done).length;
 
-    const selectedNyeId = NYE_SPOTS.some(s => s.id === savedPrefs.nyeId)
-      ? savedPrefs.nyeId
-      : 'harbour';
-    const day4Mode = savedPrefs.day4Mode === 'busFirst' ? 'busFirst' : 'peakFirst';
-    const parkingNote = typeof savedPrefs.parkingNote === 'string' ? savedPrefs.parkingNote : '';
-
     const banner = computeTripBanner();
-    const initTab = options && options.tab && TABS.some(t => t.id === options.tab)
+    const initTab = options.tab && TABS.some(t => t.id === options.tab)
       ? options.tab
-      : 'overview';
+      : (banner.liveDayId || 'overview');
 
     this.setData({
       checklist,
@@ -147,6 +198,12 @@ Page({
     });
 
     this._rebuildDays(initTab);
+
+    if (syncedFromShare) {
+      setTimeout(() => {
+        wx.showToast({ title: '已同步分享方案', icon: 'none' });
+      }, 300);
+    }
   },
 
   _rebuildDays(targetTab) {
@@ -184,7 +241,6 @@ Page({
     this.setData({
       daysView,
       activeTab,
-      tabScrollInto: `tab-${activeTab}`,
       currentDay: daysView[resolvedIdx] || daysView[0],
       currentDayIndex: resolvedIdx >= 0 ? resolvedIdx : 0,
       totalStepsDone,
@@ -201,7 +257,7 @@ Page({
     try {
       wx.vibrateShort({ type: 'light' });
     } catch (e) {
-      // ignore on unsupported devices
+      // ignore
     }
   },
 
@@ -247,19 +303,23 @@ Page({
 
   _switchTab(id) {
     const dayIdx = this.data.daysView.findIndex(d => d.id === id);
-    const patch = {
-      activeTab: id,
-      tabScrollInto: `tab-${id}`
-    };
+    const patch = { activeTab: id };
     if (dayIdx >= 0) {
       patch.currentDay = this.data.daysView[dayIdx];
       patch.currentDayIndex = dayIdx;
     }
     this.setData(patch);
-    wx.pageScrollTo({ scrollTop: 0, duration: 180 });
+
+    // 若用户已经向下滚动越过封面，则切换 Tab 时停留在吸顶导航栏正下方，不突兀弹回最顶封面
+    const targetTop = this._scrollTopNow > this._heroCollapseScrollPx
+      ? this._heroCollapseScrollPx
+      : 0;
+    if (Math.abs(this._scrollTopNow - targetTop) > 16) {
+      wx.pageScrollTo({ scrollTop: targetTop, duration: 160 });
+    }
   },
 
-  // ── 行程步骤打卡 ──
+  // ── 行程节点打卡 ──
   onToggleStep(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
@@ -269,7 +329,7 @@ Page({
     this._rebuildDays(this.data.activeTab);
   },
 
-  // ── 12.31 烟花观赏位切换 ──
+  // ── 12.31 跨年机位切换 ──
   onSelectNyeSpot(e) {
     const id = e.currentTarget.dataset.id;
     if (!id || id === this.data.selectedNyeId) return;
@@ -282,7 +342,7 @@ Page({
     });
   },
 
-  // ── Day 4 落日动线切换 ──
+  // ── Day 4 落日顺序切换 ──
   onSelectDay4Mode(e) {
     const mode = e.currentTarget.dataset.mode;
     if (!mode || mode === this.data.day4Mode) return;
@@ -315,7 +375,7 @@ Page({
     this.setData({ checklist, doneCount });
   },
 
-  // ── 一键调用微信地图导航 ──
+  // ── 一键精准 GCJ-02 微信地图导航 ──
   onNavigate(e) {
     const loc = e.currentTarget.dataset.loc;
     if (!loc || !loc.latitude || !loc.longitude) return;
@@ -325,14 +385,39 @@ Page({
       longitude: Number(loc.longitude),
       name: loc.name || '目的地',
       address: loc.address || '',
-      scale: 16
+      scale: 17
     });
   },
 
-  // ── 酒店繁体打车卡 ──
-  onOpenTaxiCard() {
+  // ── 一键拨打龙堡国际前台电话 ──
+  onCallHotel() {
     this._haptic();
-    this.setData({ showTaxiModal: true });
+    wx.makePhoneCall({
+      phoneNumber: HOTEL_INFO.phone,
+      fail: () => {}
+    });
+  },
+
+  // ── 多目的地繁体打车卡 ──
+  onOpenTaxiCard(e) {
+    const id = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id) || 'hotel';
+    const card = TAXI_CARDS.find(c => c.id === id) || TAXI_CARDS[0];
+    this._haptic();
+    this.setData({
+      activeTaxiId: card.id,
+      activeTaxiCard: card,
+      showTaxiModal: true
+    });
+  },
+
+  onSelectTaxiDest(e) {
+    const id = e.currentTarget.dataset.id;
+    const card = TAXI_CARDS.find(c => c.id === id) || TAXI_CARDS[0];
+    this._haptic();
+    this.setData({
+      activeTaxiId: card.id,
+      activeTaxiCard: card
+    });
   },
 
   onCloseTaxiCard() {
@@ -341,16 +426,18 @@ Page({
 
   onCopyText(e) {
     const text = e.currentTarget.dataset.text;
+    const tip = e.currentTarget.dataset.tip || '已复制';
     if (!text) return;
+    this._haptic();
     wx.setClipboardData({
       data: text,
       success: () => {
-        wx.showToast({ title: '已复制地址', icon: 'success' });
+        wx.showToast({ title: tip, icon: 'success' });
       }
     });
   },
 
-  // ── 港币 ⇄ 人民币随手算 ──
+  // ── 双向港币 ⇄ 人民币随手算 ──
   onOpenCalcModal() {
     this._haptic();
     this.setData({ showCalcModal: true });
@@ -360,32 +447,78 @@ Page({
     this.setData({ showCalcModal: false });
   },
 
+  onSwapCalcDir() {
+    this._haptic();
+    const nextDir = this.data.calcDirection === 'hkd2rmb' ? 'rmb2hkd' : 'hkd2rmb';
+    this.setData({ calcDirection: nextDir });
+    this._recomputeCalc(this.data.calcInput, nextDir);
+  },
+
   onCalcInput(e) {
-    const raw = e.detail.value;
-    this._updateCalc(raw);
+    this._recomputeCalc(e.detail.value, this.data.calcDirection);
   },
 
   onCalcPreset(e) {
     const val = e.currentTarget.dataset.val;
     this._haptic();
-    this._updateCalc(val);
+    this.setData({ calcDirection: 'hkd2rmb' });
+    this._recomputeCalc(val, 'hkd2rmb');
   },
 
-  _updateCalc(raw) {
+  _recomputeCalc(raw, dir) {
     const num = parseFloat(raw);
-    const rmb = Number.isFinite(num) && num >= 0 ? (num * HKD_RATE).toFixed(1) : '0.0';
+    let out = '0.0';
+    if (Number.isFinite(num) && num >= 0) {
+      out = dir === 'hkd2rmb'
+        ? (num * HKD_RATE).toFixed(1)
+        : (num / HKD_RATE).toFixed(1);
+    }
     this.setData({
-      calcHkd: raw,
-      calcRmb: rmb
+      calcInput: raw,
+      calcOutput: out
+    });
+  },
+
+  // ── 全屏离线看图灯箱（支持双指缩放） ──
+  onPreviewPhoto(e) {
+    const src = e.currentTarget.dataset.src;
+    const caption = e.currentTarget.dataset.caption || '';
+    if (!src) return;
+    this._haptic();
+    this.setData({
+      lightboxSrc: src,
+      lightboxCaption: caption
+    });
+  },
+
+  onCloseLightbox() {
+    this.setData({
+      lightboxSrc: '',
+      lightboxCaption: ''
     });
   },
 
   noop() {},
 
   onShareAppMessage() {
+    const checkedIds = this.data.checklist
+      .filter(it => it.done)
+      .map(it => it.id)
+      .join(',');
+    const params = [
+      `tab=${this.data.activeTab}`,
+      `nye=${this.data.selectedNyeId}`,
+      `d4=${this.data.day4Mode}`
+    ];
+    if (this.data.parkingNote) {
+      params.push(`park=${encodeURIComponent(this.data.parkingNote)}`);
+    }
+    if (checkedIds) {
+      params.push(`chk=${checkedIds}`);
+    }
     return {
-      title: '香港跨年 5 天 4 晚双人行攻略（12.30–1.3）',
-      path: '/pkg-hk-trip/pages/index/index',
+      title: '香港跨年 5 天 4 晚双人行攻略（含路线导航 & 打车卡）',
+      path: `/pkg-hk-trip/pages/index/index?${params.join('&')}`,
       imageUrl: '/pkg-hk-trip/images/harbour.jpg'
     };
   },

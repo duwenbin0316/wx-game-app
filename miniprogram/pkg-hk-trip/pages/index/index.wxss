@@ -6,39 +6,11 @@ page {
 
 .trip-page {
   min-height: 100vh;
-  padding-bottom: calc(64rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(68rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
-/* ── 顶部全幅实拍 Hero + 自定义胶囊导航 ── */
-.hero {
-  position: relative;
-  width: 100%;
-  height: 520rpx;
-  overflow: hidden;
-  background: #14213D;
-}
-
-.hero-img {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.hero-scrim {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(12, 20, 38, 0.42) 0%,
-    rgba(12, 20, 38, 0.14) 38%,
-    rgba(12, 20, 38, 0.86) 100%
-  );
-}
-
+/* ── 顶部自定义导航条 ── */
 .custom-nav-shell {
   position: fixed;
   top: 0;
@@ -90,18 +62,6 @@ page {
   opacity: 0.78;
 }
 
-.nav-center-title {
-  font-size: 30rpx;
-  font-weight: 700;
-  color: #14213D;
-  opacity: 0;
-  transition: opacity 0.22s ease;
-}
-
-.nav-center-title-show {
-  opacity: 1;
-}
-
 .nav-pill-icon {
   font-size: 34rpx;
   font-weight: 600;
@@ -114,11 +74,52 @@ page {
   font-weight: 600;
 }
 
+.nav-center-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #14213D;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.nav-center-title-show {
+  opacity: 1;
+}
+
+/* ── 顶部全幅实拍 Hero ── */
+.hero {
+  position: relative;
+  width: 100%;
+  height: 500rpx;
+  overflow: hidden;
+  background: #14213D;
+}
+
+.hero-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(12, 20, 38, 0.38) 0%,
+    rgba(12, 20, 38, 0.12) 38%,
+    rgba(12, 20, 38, 0.88) 100%
+  );
+}
+
 .hero-content {
   position: absolute;
   left: 32rpx;
   right: 32rpx;
-  bottom: 66rpx;
+  bottom: 64rpx;
   display: flex;
   flex-direction: column;
 }
@@ -127,7 +128,7 @@ page {
   display: flex;
   align-items: center;
   gap: 14rpx;
-  margin-bottom: 14rpx;
+  margin-bottom: 12rpx;
 }
 
 .countdown-pill {
@@ -136,7 +137,7 @@ page {
   gap: 10rpx;
   padding: 8rpx 20rpx;
   border-radius: 999rpx;
-  background: rgba(217, 119, 54, 0.92);
+  background: rgba(217, 119, 54, 0.94);
   color: #FFFFFF;
   font-size: 22rpx;
   font-weight: 700;
@@ -154,23 +155,23 @@ page {
   padding: 8rpx 18rpx;
   border-radius: 999rpx;
   background: rgba(255, 255, 255, 0.18);
-  border: 2rpx solid rgba(255, 255, 255, 0.25);
+  border: 2rpx solid rgba(255, 255, 255, 0.26);
   color: #FFFFFF;
   font-size: 22rpx;
   font-weight: 600;
 }
 
 .hero-title {
-  font-size: 52rpx;
+  font-size: 50rpx;
   font-weight: 700;
   color: #FFFFFF;
   letter-spacing: 2rpx;
   line-height: 1.18;
-  margin-bottom: 10rpx;
+  margin-bottom: 8rpx;
 }
 
 .hero-sub {
-  font-size: 25rpx;
+  font-size: 24rpx;
   color: rgba(255, 255, 255, 0.88);
 }
 
@@ -178,13 +179,13 @@ page {
 .quick-dock {
   position: relative;
   z-index: 15;
-  margin: -42rpx 28rpx 20rpx;
+  margin: -42rpx 28rpx 18rpx;
   background: #FFFFFF;
   border-radius: 24rpx;
   padding: 18rpx 10rpx;
   display: flex;
   align-items: center;
-  box-shadow: 0 14rpx 36rpx rgba(20, 33, 61, 0.1);
+  box-shadow: 0 14rpx 34rpx rgba(20, 33, 61, 0.1);
 }
 
 .dock-btn {
@@ -239,62 +240,80 @@ button.dock-btn-share {
   background: #EDE8DF;
 }
 
-/* ── 吸顶横向切换栏 ── */
+/* ── 一屏全显 7 等分吸顶切换条（零截断） ── */
 .tab-bar {
   position: sticky;
-  top: 0;
   z-index: 25;
   width: 100%;
   background: rgba(245, 242, 236, 0.96);
   backdrop-filter: blur(14rpx);
-  border-bottom: 2rpx solid #E9E2D6;
-  white-space: nowrap;
+  border-bottom: 2rpx solid #E8E1D4;
+  padding: 12rpx 20rpx;
   box-sizing: border-box;
 }
 
-.tab-list {
+.tab-grid {
   display: flex;
   flex-direction: row;
-  align-items: center;
-  padding: 16rpx 24rpx;
-  gap: 14rpx;
+  align-items: stretch;
+  gap: 8rpx;
 }
 
-.tab-pill {
-  flex-shrink: 0;
-  height: 60rpx;
-  padding: 0 26rpx;
-  border-radius: 999rpx;
+.tab-cell {
+  flex: 1;
+  min-width: 0;
+  padding: 10rpx 4rpx;
+  border-radius: 16rpx;
   background: #FFFFFF;
-  color: #57534E;
-  font-size: 25rpx;
-  font-weight: 600;
+  border: 2rpx solid #EAE3D7;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid #ECE6DC;
+  gap: 2rpx;
+  box-sizing: border-box;
 }
 
-.tab-pill-active {
+.tab-cell-active {
   background: #14213D;
-  color: #FFFFFF;
   border-color: #14213D;
-  box-shadow: 0 6rpx 16rpx rgba(20, 33, 61, 0.22);
+  box-shadow: 0 6rpx 14rpx rgba(20, 33, 61, 0.22);
+}
+
+.tab-cell-top {
+  font-size: 23rpx;
+  font-weight: 700;
+  color: #14213D;
+  line-height: 1.15;
+}
+
+.tab-cell-sub {
+  font-size: 18rpx;
+  color: #8C8275;
+  line-height: 1.1;
+}
+
+.tab-cell-active .tab-cell-top {
+  color: #FFFFFF;
+}
+
+.tab-cell-active .tab-cell-sub {
+  color: #F4B860;
 }
 
 /* ── 主体容器 ── */
 .body {
-  padding: 24rpx 28rpx 0;
+  padding: 22rpx 28rpx 0;
   box-sizing: border-box;
 }
 
 /* ── 登机牌风格核心信息卡 ── */
 .boarding-card {
   background: #FFFFFF;
-  border-radius: 28rpx;
-  padding: 28rpx;
-  margin-bottom: 30rpx;
-  box-shadow: 0 10rpx 28rpx rgba(20, 33, 61, 0.06);
+  border-radius: 26rpx;
+  padding: 26rpx;
+  margin-bottom: 22rpx;
+  box-shadow: 0 10rpx 28rpx rgba(20, 33, 61, 0.05);
   overflow: hidden;
 }
 
@@ -376,7 +395,7 @@ button.dock-btn-share {
 
 .boarding-perforation {
   position: relative;
-  margin: 24rpx -28rpx;
+  margin: 22rpx -26rpx;
   height: 24rpx;
   display: flex;
   align-items: center;
@@ -402,7 +421,7 @@ button.dock-btn-share {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16rpx;
+  gap: 14rpx;
 }
 
 .boarding-hotel {
@@ -414,34 +433,60 @@ button.dock-btn-share {
 }
 
 .boarding-label {
-  font-size: 21rpx;
-  color: #8C8275;
+  font-size: 20rpx;
+  color: #1D6F5A;
+  font-weight: 600;
 }
 
 .boarding-val {
-  font-size: 27rpx;
+  font-size: 28rpx;
   font-weight: 700;
   color: #14213D;
 }
 
-.boarding-sub {
-  font-size: 21rpx;
-  color: #1D6F5A;
-  margin-top: 2rpx;
+.boarding-addr {
+  font-size: 22rpx;
+  color: #6B7280;
+}
+
+.hotel-btns {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex-shrink: 0;
+}
+
+.icon-circle-btn {
+  width: 66rpx;
+  height: 66rpx;
+  border-radius: 16rpx;
+  background: #F3EFE8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+}
+
+.icon-circle-btn:active {
+  background: #E5DDD0;
 }
 
 .nav-mini-btn {
   flex-shrink: 0;
-  padding: 14rpx 22rpx;
+  height: 66rpx;
+  padding: 0 22rpx;
   border-radius: 16rpx;
   background: #14213D;
   color: #FFFFFF;
   font-size: 23rpx;
   font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .nav-mini-btn:active {
-  opacity: 0.8;
+  opacity: 0.82;
 }
 
 .boarding-parking {
@@ -465,6 +510,76 @@ button.dock-btn-share {
   font-weight: 700;
 }
 
+/* ── 龙堡国际出门方向罗盘卡 ── */
+.compass-card {
+  background: #FFFFFF;
+  border-radius: 26rpx;
+  padding: 24rpx;
+  margin-bottom: 26rpx;
+  box-shadow: 0 8rpx 22rpx rgba(20, 33, 61, 0.05);
+}
+
+.compass-head {
+  margin-bottom: 14rpx;
+}
+
+.compass-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #14213D;
+}
+
+.compass-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+  padding: 16rpx 18rpx;
+  border-radius: 16rpx;
+  background: #FAF8F4;
+  margin-bottom: 12rpx;
+}
+
+.compass-row:last-child {
+  margin-bottom: 0;
+}
+
+.compass-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.compass-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.compass-dir {
+  font-size: 21rpx;
+  font-weight: 700;
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
+  background: #14213D;
+  color: #F4B860;
+}
+
+.compass-target {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #14213D;
+}
+
+.compass-detail {
+  font-size: 22rpx;
+  color: #57534E;
+  line-height: 1.5;
+}
+
 /* ── 区块标题 ── */
 .section-head {
   display: flex;
@@ -472,10 +587,6 @@ button.dock-btn-share {
   justify-content: space-between;
   margin-bottom: 16rpx;
   padding: 0 4rpx;
-}
-
-.section-head-gap {
-  margin-top: 28rpx;
 }
 
 .section-title {
@@ -489,179 +600,110 @@ button.dock-btn-share {
   color: #8C8275;
 }
 
-/* ── 横向明信片实拍画廊 ── */
-.gallery-scroll {
-  width: 100%;
-  white-space: nowrap;
-}
-
-.gallery-row {
-  display: flex;
-  flex-direction: row;
-  gap: 18rpx;
-  padding-bottom: 6rpx;
-}
-
-.postcard {
-  position: relative;
-  width: 300rpx;
-  height: 210rpx;
-  flex-shrink: 0;
-  border-radius: 22rpx;
-  overflow: hidden;
-  background: #14213D;
-  box-shadow: 0 8rpx 20rpx rgba(20, 33, 61, 0.12);
-}
-
-.postcard:active {
-  transform: scale(0.97);
-}
-
-.postcard-img {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.postcard-mask {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 35%, rgba(12, 20, 38, 0.85) 100%);
-}
-
-.postcard-badge {
-  position: absolute;
-  top: 14rpx;
-  left: 14rpx;
-  padding: 4rpx 14rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.9);
-  color: #14213D;
-  font-size: 20rpx;
-  font-weight: 700;
-}
-
-.postcard-info {
-  position: absolute;
-  left: 16rpx;
-  right: 16rpx;
-  bottom: 14rpx;
-  display: flex;
-  flex-direction: column;
-}
-
-.postcard-date {
-  font-size: 20rpx;
-  color: #FCD34D;
-  font-weight: 600;
-}
-
-.postcard-caption {
-  font-size: 23rpx;
-  font-weight: 700;
-  color: #FFFFFF;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ── 总览每日进度卡片 ── */
-.day-summary-card {
+/* ── 总览图文每日大卡（带真实缩略图 + 亮点标签，无焦虑 0/6 空条） ── */
+.day-media-card {
   display: flex;
   align-items: center;
   gap: 20rpx;
   background: #FFFFFF;
   border-radius: 24rpx;
-  padding: 24rpx;
+  padding: 18rpx 20rpx 18rpx 18rpx;
   margin-bottom: 18rpx;
   box-shadow: 0 8rpx 22rpx rgba(20, 33, 61, 0.05);
   border: 2rpx solid transparent;
 }
 
-.day-summary-live {
+.day-media-live {
   border-color: #D97736;
   background: #FFFDF9;
 }
 
-.day-summary-card:active {
+.day-media-card:active {
   transform: scale(0.985);
 }
 
-.day-summary-left {
-  width: 112rpx;
+.day-thumb-wrap {
+  position: relative;
+  width: 148rpx;
+  height: 148rpx;
+  border-radius: 18rpx;
+  overflow: hidden;
   flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.day-chip {
-  padding: 6rpx 16rpx;
-  border-radius: 12rpx;
   background: #14213D;
+}
+
+.day-thumb {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.day-thumb-badge {
+  position: absolute;
+  top: 10rpx;
+  left: 10rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  background: rgba(20, 33, 61, 0.86);
   color: #F4B860;
-  font-size: 23rpx;
+  font-size: 20rpx;
   font-weight: 700;
-  margin-bottom: 6rpx;
 }
 
-.day-summary-date {
-  font-size: 21rpx;
-  color: #78716C;
-}
-
-.day-summary-main {
+.day-media-main {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6rpx;
+  gap: 8rpx;
 }
 
-.day-summary-title {
+.day-media-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.day-media-date {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #D97736;
+}
+
+.day-done-pill {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #065F46;
+  background: #D1FAE5;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+}
+
+.day-media-title {
   font-size: 29rpx;
   font-weight: 700;
   color: #14213D;
-}
-
-.day-summary-desc {
-  font-size: 23rpx;
-  color: #6B7280;
-  line-height: 1.45;
-}
-
-.mini-progress-row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 6rpx;
-}
-
-.mini-progress-track {
-  flex: 1;
-  height: 8rpx;
-  border-radius: 999rpx;
-  background: #EFEAE1;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.mini-progress-fill {
-  height: 100%;
-  border-radius: 999rpx;
-  background: #1D6F5A;
+.day-hl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
 }
 
-.mini-progress-text {
+.day-hl-chip {
   font-size: 20rpx;
-  color: #78716C;
-  font-weight: 600;
+  color: #57534E;
+  background: #F5F2EC;
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
 }
 
 .day-summary-arrow {
-  font-size: 40rpx;
+  font-size: 38rpx;
   color: #B4A99A;
   line-height: 1;
 }
@@ -673,18 +715,20 @@ button.dock-btn-share {
   background: linear-gradient(135deg, #FFF7ED 0%, #FFEDD5 100%);
   border: 2rpx solid #FED7AA;
   border-radius: 24rpx;
-  padding: 24rpx 28rpx;
+  padding: 24rpx 26rpx;
   margin-top: 8rpx;
 }
 
 .toolbox-left {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6rpx;
 }
 
 .toolbox-title {
-  font-size: 27rpx;
+  font-size: 26rpx;
   font-weight: 700;
   color: #9A3412;
 }
@@ -695,6 +739,7 @@ button.dock-btn-share {
 }
 
 .toolbox-cta {
+  flex-shrink: 0;
   padding: 10rpx 20rpx;
   border-radius: 999rpx;
   background: #FFFFFF;
@@ -703,7 +748,7 @@ button.dock-btn-share {
   font-weight: 700;
 }
 
-/* ── 每日详情头图 & 进度条 ── */
+/* ── 每日详情头图 & 当日出门锦囊 ── */
 .photo-card {
   background: #FFFFFF;
   border-radius: 26rpx;
@@ -715,7 +760,7 @@ button.dock-btn-share {
 .photo-wrap {
   position: relative;
   width: 100%;
-  height: 340rpx;
+  height: 350rpx;
 }
 
 .day-photo {
@@ -730,24 +775,35 @@ button.dock-btn-share {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 35%, rgba(12, 20, 38, 0.85) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 25%, rgba(12, 20, 38, 0.88) 100%);
+}
+
+.photo-zoom-hint {
+  position: absolute;
+  top: 18rpx;
+  right: 18rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(12, 20, 38, 0.55);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 20rpx;
 }
 
 .photo-overlay-bottom {
   position: absolute;
-  left: 26rpx;
-  right: 26rpx;
-  bottom: 22rpx;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: 20rpx;
   display: flex;
   flex-direction: column;
-  gap: 8rpx;
+  gap: 6rpx;
 }
 
 .photo-day-chip {
   align-self: flex-start;
   padding: 4rpx 16rpx;
   border-radius: 999rpx;
-  background: rgba(217, 119, 54, 0.92);
+  background: rgba(217, 119, 54, 0.94);
   color: #FFFFFF;
   font-size: 21rpx;
   font-weight: 700;
@@ -759,11 +815,38 @@ button.dock-btn-share {
   color: #FFFFFF;
 }
 
+.photo-overlay-cap {
+  font-size: 21rpx;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.morning-brief {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  padding: 20rpx 24rpx;
+  background: #FFFBEB;
+  border-top: 2rpx solid #FEF3C7;
+}
+
+.morning-brief-icon {
+  font-size: 26rpx;
+  line-height: 1.4;
+}
+
+.morning-brief-text {
+  flex: 1;
+  font-size: 23rpx;
+  color: #92400E;
+  line-height: 1.55;
+  font-weight: 500;
+}
+
 .day-progress-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18rpx 24rpx 10rpx;
+  padding: 14rpx 24rpx 8rpx;
 }
 
 .day-progress-label {
@@ -772,7 +855,7 @@ button.dock-btn-share {
 }
 
 .day-progress-num {
-  font-size: 24rpx;
+  font-size: 23rpx;
   font-weight: 700;
   color: #1D6F5A;
 }
@@ -787,7 +870,7 @@ button.dock-btn-share {
   background: linear-gradient(90deg, #1D6F5A 0%, #2AA183 100%);
 }
 
-/* ── 停车速记卡 / 方案切换卡 ── */
+/* ── 停车速记卡 / 方案切换卡 / Day 5 快捷打车卡 ── */
 .memo-card,
 .switcher-card {
   background: #FFFFFF;
@@ -801,7 +884,14 @@ button.dock-btn-share {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12rpx;
   margin-bottom: 14rpx;
+}
+
+.memo-actions {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
 }
 
 .memo-title,
@@ -833,6 +923,35 @@ button.dock-btn-share {
 
 .memo-placeholder {
   color: #A8A29E;
+}
+
+.d5-quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.d5-quick-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.d5-quick-sub {
+  font-size: 22rpx;
+  color: #6B7280;
+}
+
+.d5-park-banner {
+  margin-top: 16rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 14rpx;
+  background: #ECFDF5;
+  color: #065F46;
+  font-size: 23rpx;
+  font-weight: 600;
 }
 
 .segment-wrap {
@@ -876,20 +995,28 @@ button.dock-btn-share {
   color: rgba(255, 255, 255, 0.85);
 }
 
-/* ── 竖向可打卡时间轴 ── */
+/* ── 结构化时间轴 ── */
 .timeline-card {
   background: #FFFFFF;
   border-radius: 26rpx;
-  padding: 28rpx 24rpx 12rpx;
+  padding: 20rpx 24rpx 12rpx;
   margin-bottom: 22rpx;
   box-shadow: 0 8rpx 24rpx rgba(20, 33, 61, 0.05);
+}
+
+.timeline-hint-bar {
+  font-size: 21rpx;
+  color: #8C8275;
+  padding-bottom: 18rpx;
+  margin-bottom: 20rpx;
+  border-bottom: 2rpx solid #F5F2EC;
 }
 
 .tl-item {
   display: flex;
   flex-direction: row;
   gap: 18rpx;
-  padding-bottom: 30rpx;
+  padding-bottom: 32rpx;
 }
 
 .tl-item-last {
@@ -978,23 +1105,28 @@ button.dock-btn-share {
 
 .nav-pill-sm {
   flex-shrink: 0;
-  padding: 6rpx 16rpx;
+  padding: 8rpx 18rpx;
   border-radius: 999rpx;
   background: #F3EFE8;
   color: #14213D;
   font-size: 21rpx;
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.nav-pill-dark {
+  background: #14213D;
+  color: #FFFFFF;
 }
 
 .nav-pill-sm:active {
-  background: #E5DDD0;
+  opacity: 0.78;
 }
 
 .tl-title {
   font-size: 29rpx;
   font-weight: 700;
   color: #1A2433;
-  margin-bottom: 6rpx;
+  margin-bottom: 10rpx;
   line-height: 1.4;
 }
 
@@ -1003,14 +1135,52 @@ button.dock-btn-share {
   text-decoration: line-through;
 }
 
+.tl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-bottom: 10rpx;
+}
+
+.tl-chip {
+  font-size: 21rpx;
+  font-weight: 600;
+  color: #14213D;
+  background: #F6F3EC;
+  border: 1rpx solid #E6DFD2;
+  padding: 4rpx 14rpx;
+  border-radius: 10rpx;
+}
+
 .tl-desc {
-  font-size: 25rpx;
+  font-size: 24rpx;
   color: #57534E;
   line-height: 1.6;
 }
 
 .tl-desc-done {
   color: #A8A29E;
+}
+
+.tl-inline-photo-wrap {
+  margin-top: 14rpx;
+  border-radius: 18rpx;
+  overflow: hidden;
+  background: #FAF8F4;
+  border: 2rpx solid #EDE6D9;
+}
+
+.tl-inline-photo {
+  width: 100%;
+  height: 240rpx;
+  display: block;
+}
+
+.tl-inline-cap {
+  display: block;
+  padding: 10rpx 16rpx;
+  font-size: 21rpx;
+  color: #78716C;
 }
 
 /* ── Day 2 跨年烟花机位选择器 ── */
@@ -1125,20 +1295,32 @@ button.dock-btn-share {
 }
 
 .nye-walk-box {
-  margin-top: 12rpx;
-  padding: 16rpx 18rpx;
-  border-radius: 14rpx;
+  margin-top: 14rpx;
+  padding: 18rpx;
+  border-radius: 16rpx;
   background: #ECFDF5;
   border: 2rpx solid #A7F3D0;
   display: flex;
   flex-direction: column;
-  gap: 6rpx;
+  gap: 8rpx;
+}
+
+.nye-walk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .nye-walk-title {
   font-size: 23rpx;
   font-weight: 700;
   color: #065F46;
+}
+
+.nye-walk-nav {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #047857;
 }
 
 .nye-walk-desc {
@@ -1192,7 +1374,7 @@ button.dock-btn-share {
   opacity: 0.4;
 }
 
-/* ── 实用工具箱卡片 ── */
+/* ── 锦囊工具箱卡片 ── */
 .extra-row {
   padding: 18rpx 20rpx;
   border-radius: 16rpx;
@@ -1289,12 +1471,15 @@ button.dock-btn-share {
   text-decoration: line-through;
 }
 
+.food-photo-wrap {
+  margin-bottom: 22rpx;
+}
+
 .food-photo {
   width: 100%;
   height: 280rpx;
   border-radius: 18rpx;
   display: block;
-  margin-bottom: 22rpx;
 }
 
 .food-group {
@@ -1363,6 +1548,30 @@ button.dock-btn-share {
   color: #6B7280;
 }
 
+.quick-tip-row {
+  padding: 16rpx 0;
+  border-bottom: 2rpx solid #F3EFE8;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.quick-tip-row:last-child {
+  border-bottom: none;
+}
+
+.quick-tip-k {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #14213D;
+}
+
+.quick-tip-v {
+  font-size: 24rpx;
+  color: #57534E;
+  line-height: 1.55;
+}
+
 .budget-row {
   display: flex;
   align-items: center;
@@ -1409,7 +1618,7 @@ button.footer-share-btn {
   border-radius: 24rpx;
   background: linear-gradient(135deg, #D97736 0%, #B45309 100%);
   color: #FFFFFF;
-  font-size: 29rpx;
+  font-size: 28rpx;
   font-weight: 700;
   box-shadow: 0 12rpx 28rpx rgba(180, 83, 9, 0.28);
 }
@@ -1423,7 +1632,7 @@ button.footer-share-btn::after {
   border: none;
 }
 
-/* ── 底部抽屉弹层（打车卡 / 汇率算盘） ── */
+/* ── 底部抽屉弹层（4目的地打车卡 / 双向汇率算盘） ── */
 .modal-mask {
   position: fixed;
   top: 0;
@@ -1431,7 +1640,7 @@ button.footer-share-btn::after {
   right: 0;
   bottom: 0;
   z-index: 60;
-  background: rgba(12, 20, 38, 0.56);
+  background: rgba(12, 20, 38, 0.58);
   display: flex;
   align-items: flex-end;
 }
@@ -1440,7 +1649,7 @@ button.footer-share-btn::after {
   width: 100%;
   background: #FFFFFF;
   border-radius: 36rpx 36rpx 0 0;
-  padding: 20rpx 32rpx 56rpx;
+  padding: 20rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
@@ -1449,7 +1658,7 @@ button.footer-share-btn::after {
   height: 8rpx;
   border-radius: 999rpx;
   background: #E2DCD2;
-  margin: 0 auto 24rpx;
+  margin: 0 auto 22rpx;
 }
 
 .modal-kicker {
@@ -1457,11 +1666,37 @@ button.footer-share-btn::after {
   font-size: 25rpx;
   font-weight: 700;
   color: #78716C;
-  margin-bottom: 20rpx;
+  margin-bottom: 18rpx;
+}
+
+.modal-kicker-inline {
+  margin-bottom: 0;
+}
+
+.taxi-tabs {
+  display: flex;
+  gap: 10rpx;
+  margin-bottom: 18rpx;
+}
+
+.taxi-tab {
+  flex: 1;
+  padding: 14rpx 6rpx;
+  border-radius: 14rpx;
+  background: #F3EFE8;
+  color: #57534E;
+  font-size: 22rpx;
+  font-weight: 700;
+  text-align: center;
+}
+
+.taxi-tab-active {
+  background: #D97736;
+  color: #FFFFFF;
 }
 
 .taxi-sign {
-  padding: 36rpx 28rpx;
+  padding: 34rpx 26rpx;
   border-radius: 24rpx;
   background: #14213D;
   color: #FFFFFF;
@@ -1469,32 +1704,34 @@ button.footer-share-btn::after {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  margin-bottom: 20rpx;
+  margin-bottom: 18rpx;
 }
 
 .taxi-cn-big {
-  font-size: 46rpx;
+  font-size: 44rpx;
   font-weight: 800;
-  letter-spacing: 4rpx;
+  letter-spacing: 2rpx;
   color: #FCD34D;
   margin-bottom: 14rpx;
+  line-height: 1.25;
 }
 
 .taxi-cn-addr {
-  font-size: 34rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: #FFFFFF;
+  line-height: 1.4;
 }
 
 .taxi-divider {
   width: 120rpx;
   height: 2rpx;
   background: rgba(255, 255, 255, 0.25);
-  margin: 22rpx 0;
+  margin: 20rpx 0;
 }
 
 .taxi-en {
-  font-size: 23rpx;
+  font-size: 22rpx;
   color: rgba(255, 255, 255, 0.8);
 }
 
@@ -1503,7 +1740,7 @@ button.footer-share-btn::after {
   font-size: 23rpx;
   color: #78716C;
   line-height: 1.55;
-  margin-bottom: 26rpx;
+  margin-bottom: 24rpx;
 }
 
 .modal-actions {
@@ -1537,13 +1774,30 @@ button.footer-share-btn::after {
   margin-top: 24rpx;
 }
 
-/* ── 汇率随手算 ── */
+/* ── 双向汇率随手算 ── */
+.calc-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+
+.calc-swap-btn {
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #FFF7ED;
+  border: 2rpx solid #FED7AA;
+  color: #C2410C;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
 .calc-box {
   background: #FAF8F4;
   border: 2rpx solid #EAE3D7;
   border-radius: 22rpx;
   padding: 24rpx;
-  margin-bottom: 20rpx;
+  margin-bottom: 18rpx;
 }
 
 .calc-input-row {
@@ -1581,9 +1835,16 @@ button.footer-share-btn::after {
 }
 
 .calc-result-num {
-  font-size: 48rpx;
+  font-size: 46rpx;
   font-weight: 800;
   color: #D97736;
+}
+
+.calc-ref-title {
+  display: block;
+  font-size: 22rpx;
+  color: #8C8275;
+  margin-bottom: 12rpx;
 }
 
 .calc-presets {
@@ -1593,15 +1854,67 @@ button.footer-share-btn::after {
 }
 
 .calc-chip {
-  padding: 12rpx 22rpx;
+  padding: 10rpx 18rpx;
   border-radius: 999rpx;
   background: #F3EFE8;
   color: #14213D;
-  font-size: 24rpx;
+  font-size: 22rpx;
   font-weight: 600;
 }
 
-.calc-chip-active {
+.calc-chip:active {
   background: #D97736;
   color: #FFFFFF;
+}
+
+/* ── 全屏离线看图灯箱 ── */
+.lightbox {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 80;
+  background: rgba(8, 13, 24, 0.94);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.lightbox-area {
+  width: 100vw;
+  height: 76vh;
+}
+
+.lightbox-view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lightbox-img {
+  width: 100%;
+  height: 100%;
+}
+
+.lightbox-footer {
+  padding: 24rpx 36rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  text-align: center;
+}
+
+.lightbox-caption {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+.lightbox-hint {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.6);
 }
