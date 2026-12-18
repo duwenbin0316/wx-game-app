@@ -1,4 +1,6 @@
 const { chapters, chapterAt } = require('../../chapters');
+const { prepareHD } = require('../../hd');
+const manifest = require('../../manifest');
 const MOVIE = '/pkg-hk-film/guide.mp4';
 
 Page({
@@ -6,6 +8,9 @@ Page({
     chapters,
     active: -1,
     src: '',
+    quality: '',
+    progress: 0,
+    visible: true,
     error: false,
     ready: false
   },
@@ -15,21 +20,40 @@ Page({
   },
 
   prepareFilm() {
-    this.setData({ src: '', error: false, ready: false, active: -1 });
-    // 原生播放器优先使用本地文件路径。只在打开影片时复制，失败时尝试代码包路径。
+    const attempt = this._attempt = (this._attempt || 0) + 1;
+    clearTimeout(this._timer);
+    this.setData({ src: '', quality: '', progress: 0, error: false, ready: false, active: -1 });
+    const current = () => !this._disposed && this._attempt === attempt;
+    const fallback = () => {
+      if (current()) this.useCompact();
+    };
+    this._timer = setTimeout(fallback, 12000);
+    prepareHD((done, total) => {
+      if (current()) this.setData({ progress: Math.round(done * 100 / total) });
+    }).then(src => {
+      if (!current()) return;
+      clearTimeout(this._timer);
+      this.setData({ src, quality: '720P' });
+    }, fallback);
+  },
+
+  useCompact() {
+    clearTimeout(this._timer);
+    const attempt = ++this._attempt;
     const done = src => {
-      if (!this._disposed) this.setData({ src });
+      if (!this._disposed && this._attempt === attempt) {
+        this.setData({ src, quality: '流畅', ready: false });
+      }
     };
     try {
       const fs = wx.getFileSystemManager();
-      const destPath = wx.env.USER_DATA_PATH + '/hk-trip-guide-v1.mp4';
-      const copy = () => fs.copyFile({
+      const destPath = wx.env.USER_DATA_PATH + '/hk-trip-guide-' + manifest.id + '.mp4';
+      fs.copyFile({
         srcPath: MOVIE,
         destPath,
         success: () => done(destPath),
         fail: () => done(MOVIE)
       });
-      fs.access({ path: destPath, success: () => done(destPath), fail: copy });
     } catch (error) {
       done(MOVIE);
     }
@@ -43,6 +67,10 @@ Page({
 
   onPlaybackError() {
     if (this._disposed) return;
+    if (this.data.quality === '720P') {
+      this.useCompact();
+      return;
+    }
     if (this.data.src && this.data.src !== MOVIE) {
       this.setData({ src: MOVIE, ready: false });
       return;
@@ -77,12 +105,18 @@ Page({
     wx.navigateTo({ url: '/pkg-hk-film/pages/credits/index' });
   },
 
+  onShow() {
+    if (!this.data.visible) this.setData({ visible: true });
+  },
+
   onHide() {
+    this.setData({ visible: false });
     this._pendingChapter = undefined;
     if (this.data.src) wx.createVideoContext('guide', this).pause();
   },
 
   onUnload() {
+    clearTimeout(this._timer);
     this._disposed = true;
   }
 });

@@ -5,9 +5,9 @@
     hover-class="pressed" data-index="{{index}}" aria-role="button">
     <view class="info">
       <text>{{item.name}}</text>
-      <text class="author">{{item.author}} · CC BY {{item.version}}</text>
+      <text class="author">{{item.author}} · CC BY{{item.share ? '-SA' : ''}} {{item.version}}</text>
     </view>
     <text class="copy">复制出处</text>
   </view>
-  <text class="note">城堡照片来自本攻略的香港迪士尼相册。钢琴、贝斯与电车铃声为本片编配合成。</text>
+  <text class="note">配乐、电车铃和汽笛等音效为本片合成。短片采用 CC BY-SA 4.0 许可。</text>
 </view>

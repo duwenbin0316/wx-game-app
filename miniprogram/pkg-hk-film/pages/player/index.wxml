@@ -1,7 +1,7 @@
 <view class="screen">
   <view class="stage">
     <video wx:if="{{src}}" id="guide" class="movie" src="{{src}}"
-      poster="/pkg-hk-film/poster.jpg" object-fit="contain" autoplay="{{true}}"
+      poster="/pkg-hk-film/poster.jpg" object-fit="contain" autoplay="{{visible}}"
       controls="{{true}}" direction="{{0}}" show-center-play-btn="{{true}}"
       bindloadedmetadata="onReadyToPlay" bindtimeupdate="onTimeUpdate"
       binderror="onPlaybackError" />
@@ -9,7 +9,10 @@
       <text>暂时无法播放</text>
       <view class="retry" bindtap="prepareFilm" aria-role="button">重新加载</view>
     </view>
-    <view wx:else class="notice">正在准备影片…</view>
+    <view wx:else class="notice">
+      <image class="cover" src="/pkg-hk-film/poster.jpg" mode="aspectFit" />
+      <text class="loading">加载高清版　{{progress}}%</text>
+    </view>
   </view>
   <view class="chapters">
     <view wx:for="{{chapters}}" wx:key="day" data-index="{{index}}"
@@ -19,5 +22,9 @@
       <text>{{item.name}}</text>
     </view>
   </view>
-  <view class="credits" bindtap="onCredits" hover-class="pressed" aria-role="button">影像与配乐　›</view>
+  <view class="footer">
+    <text wx:if="{{quality === '720P'}}" class="resolution">720P</text>
+    <view wx:elif="{{quality && !error}}" class="switch" bindtap="prepareFilm" aria-role="button">流畅 · 重试高清</view>
+    <view class="credits" bindtap="onCredits" hover-class="pressed" aria-role="button">影像与配乐　›</view>
+  </view>
 </view>

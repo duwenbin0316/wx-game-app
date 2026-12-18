@@ -61,8 +61,23 @@ for at,n in [(0,76),(.53,78),(1.54,81),(3,73),(5,69),(5.55,73),(7.5,76),(9,74),(
 for k in [7.34,7.78]:
     t=np.arange(rate)/rate
     add(k,(np.sin(2*pi*1174.66*t)+.47*np.sin(2*pi*2382*t)+.2*np.sin(2*pi*3511*t))*np.exp(-6*t)*(1-np.exp(-1000*t)),.052)
+# A distant double report at the harbour, the ferry whistle and its wake.
+for start in (12.04, 12.89, 13.28):
+    t=np.arange(rate)/rate
+    noise=np.convolve(rng.normal(size=len(t)),np.ones(34)/6,mode='same')
+    pop=(noise*.5+np.sin(2*pi*(57*t+2.6*(1-np.exp(-25*t)))))*np.exp(-5*t)
+    add(start,pop,.115)
+    add(start+.23,pop,.026)
+for start in (21.59,33.48):
+    t=np.arange(rate*2)/rate
+    whistle=sum(np.sin(2*pi*t*f) for f in [146.83,220,293.85])
+    add(start,whistle*np.sin(pi*np.minimum(t/.98,1))**2,.033)
+    water=np.convolve(rng.normal(size=len(t)),np.ones(11)/3.3,mode='same')
+    add(start,water*np.sin(pi*t/2)**2,.022)
 t=np.arange(len(mix))/rate
 mix=np.tanh(mix*1.7)*np.minimum(1,t/.05)*np.minimum(1,(length-t)/1.1)
 with wave.open('score.wav','wb') as w:
-    w.setparams((1,2,rate,0,'NONE','not compressed'))
-    w.writeframes((mix*30500).astype('<i2').tobytes())
+    w.setparams((2,2,rate,0,'NONE','not compressed'))
+    echo=np.pad(mix[:-1641],(1641,0))*.09
+    stereo=np.column_stack([mix+echo,mix-echo])
+    w.writeframes((stereo*28500).astype('<i2').tobytes())

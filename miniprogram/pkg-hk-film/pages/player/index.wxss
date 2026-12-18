@@ -35,3 +35,8 @@ page { background: #09121C; color: #E7ECF0; }
 .selected { border-color: #F3D5AC; color: #F3D5AC; }
 .credits { align-self: center; font-size: 22rpx; color: #9DADBC; padding: 14rpx 32rpx 20rpx; }
 .pressed { opacity: .62; }
+
+.cover { position: absolute; width: 100%; height: 100%; opacity: .72; }
+.loading { position: absolute; bottom: 13%; color: #fff; }
+.footer { display: flex; align-items: center; justify-content: center; font-size: 22rpx; }
+.resolution, .switch { padding: 14rpx 14rpx 20rpx; color: #F3D5AC; }

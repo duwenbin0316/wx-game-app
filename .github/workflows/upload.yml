@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Prepare offline guide inside the video subpackage
+      - name: Render HD and compact offline guides
         timeout-minutes: 10
         run: bash tools/hk-film/build.sh
 
@@ -36,7 +36,10 @@ jobs:
           node --test tests/hk-film.test.js
           test -s miniprogram/pkg-hk-film/guide.mp4
           test -s miniprogram/pkg-hk-film/poster.jpg
-          du -ab miniprogram/pkg-hk-film | tail -1
+          for dir in miniprogram/pkg-hk-film miniprogram/pkg-hk-hd*; do
+            du -sb "$dir"
+            test "$(du -sb "$dir" | cut -f1)" -lt 2000000
+          done
 
       - name: Cache miniprogram-ci
         id: cache-ci
@@ -57,7 +60,7 @@ jobs:
         run: echo "${{ secrets.WECHAT_PRIVATE_KEY }}" > private.wxe5b06e8c6ba926fc.key
 
       - name: Upload miniprogram
-        timeout-minutes: 4
+        timeout-minutes: 18
         run: |
           miniprogram-ci upload \
             --pp . \
