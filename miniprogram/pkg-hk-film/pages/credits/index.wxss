@@ -1,0 +1,15 @@
+page { background: #09121C; color: #F7F7F4; }
+.sources { padding: 40rpx 38rpx calc(48rpx + env(safe-area-inset-bottom)); }
+.title { display: block; font-size: 36rpx; font-weight: 600; }
+.note { display: block; font-size: 25rpx; color: #B8C3CD; line-height: 1.7; padding: 22rpx 0; }
+.source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1rpx solid #263748;
+  padding: 24rpx 0;
+}
+.info { font-size: 28rpx; }
+.author { display: block; margin-top: 6rpx; font-size: 23rpx; color: #AFBFCC; }
+.copy { font-size: 24rpx; color: #F3D5AC; }
+.pressed { opacity: .65; }

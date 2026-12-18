@@ -2,3 +2,7 @@
 .claude/
 tax2025.js
 .superpowers/
+
+# Generated only while packaging the Hong Kong guide
+/miniprogram/pkg-hk-film/guide.mp4
+/miniprogram/pkg-hk-film/poster.jpg

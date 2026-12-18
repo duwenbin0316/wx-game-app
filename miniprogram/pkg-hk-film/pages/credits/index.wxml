@@ -1,0 +1,13 @@
+<view class="sources">
+  <text class="title">影像来源</text>
+  <text class="note">以下素材来自 Wikimedia Commons，已节选、裁切并配乐。春节烟花为历史影像，当晚活动请以官方公告为准。</text>
+  <view class="source" wx:for="{{credits}}" wx:key="file" bindtap="onCopy"
+    hover-class="pressed" data-index="{{index}}" aria-role="button">
+    <view class="info">
+      <text>{{item.name}}</text>
+      <text class="author">{{item.author}} · CC BY {{item.version}}</text>
+    </view>
+    <text class="copy">复制出处</text>
+  </view>
+  <text class="note">城堡照片来自本攻略的香港迪士尼相册。钢琴、贝斯与电车铃声为本片编配合成。</text>
+</view>

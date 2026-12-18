@@ -258,6 +258,13 @@ Page({
     if (loc) this._openLocation(loc);
   },
 
+  onOpenFilm() {
+    wx.navigateTo({
+      url: '/pkg-hk-film/pages/player/index',
+      fail: () => wx.showToast({ title: '视频加载失败，请重试', icon: 'none' })
+    });
+  },
+
   onWallet() {
     wx.navigateTo({ url: '/pkg-hk-trip/pages/wallet/index' });
   },

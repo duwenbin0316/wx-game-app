@@ -20,6 +20,14 @@
         "pages/index/index",
         "pages/wallet/index"
       ]
+    },
+    {
+      "root": "pkg-hk-film",
+      "name": "hkFilm",
+      "pages": [
+        "pages/player/index",
+        "pages/credits/index"
+      ]
     }
   ],
   "window": {

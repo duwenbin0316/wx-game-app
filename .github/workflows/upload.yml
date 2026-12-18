@@ -6,7 +6,11 @@ on:
       - master
     paths:
       - 'miniprogram/**'
+      - 'tools/hk-film/**'
       - '.github/workflows/upload.yml'
+
+permissions:
+  contents: read
 
 env:
   APP_VERSION: 1.3.0
@@ -16,6 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare offline guide inside the video subpackage
+        timeout-minutes: 10
+        run: bash tools/hk-film/build.sh
 
       - uses: actions/setup-node@v4
         with:

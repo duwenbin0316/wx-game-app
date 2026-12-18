@@ -29,6 +29,11 @@
         <view class="hero-rule"></view>
         <text>HONG KONG</text>
         <text class="hero-date">{{item.subtitle}}</text>
+        <view wx:if="{{activeTab === 'overview'}}" class="film-entry" catchtap="onOpenFilm"
+          hover-class="film-pressed" aria-role="button" aria-label="播放 36 秒香港旅行攻略">
+          <view class="film-play"></view>
+          <text>36 秒攻略</text>
+        </view>
       </view>
       <view class="hero-line">
         <text class="hero-title">{{item.title}}</text>

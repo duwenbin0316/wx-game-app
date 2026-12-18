@@ -1,0 +1,37 @@
+page { background: #09121C; color: #E7ECF0; }
+.screen {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.stage { flex: 1; position: relative; min-height: 0; background: #000; }
+.movie, .notice { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
+}
+.retry { margin-top: 24rpx; padding: 18rpx 36rpx; background: #1D3247; border-radius: 36rpx; }
+.chapters { display: flex; padding: 18rpx 22rpx 0; gap: 10rpx; }
+.chapter {
+  flex: 1;
+  text-align: center;
+  padding: 10rpx 0;
+  border-top: 3rpx solid #2E3C4B;
+  color: #B6C2CD;
+  font-size: 25rpx;
+}
+.day {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+.selected { border-color: #F3D5AC; color: #F3D5AC; }
+.credits { align-self: center; font-size: 22rpx; color: #9DADBC; padding: 14rpx 32rpx 20rpx; }
+.pressed { opacity: .62; }

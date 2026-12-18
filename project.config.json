@@ -75,7 +75,10 @@
   "srcMiniprogramRoot": "miniprogram/",
   "packOptions": {
     "ignore": [],
-    "include": []
+    "include": [
+      { "type": "file", "value": "pkg-hk-film/guide.mp4" },
+      { "type": "file", "value": "pkg-hk-film/poster.jpg" }
+    ]
   },
   "editorSetting": {
     "tabIndent": "insertSpaces",
