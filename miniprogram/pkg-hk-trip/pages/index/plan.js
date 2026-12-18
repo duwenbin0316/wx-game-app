@@ -68,10 +68,48 @@ function buildDays(mode, nyeId, steps) {
   });
 }
 
+const IMG = '/pkg-hk-trip/images/';
+const STOP_PHOTOS = {
+  'd1-1': IMG + 'cathay.jpg',
+  'd1-2': IMG + 'cathay.jpg',
+  'd1-3': IMG + 'tst_night.jpg',
+  'd1-4': IMG + 'food.jpg',
+  'd2-1': IMG + 'food.jpg',
+  'd2-2': IMG + 'kennedy.jpg',
+  'd2-3': IMG + 'kennedy.jpg',
+  'd2-4': IMG + 'food.jpg',
+  'd2-5': IMG + 'tst_night.jpg',
+  'd2-6': IMG + 'fireworks.jpg',
+  'd3-1': IMG + 'food.jpg',
+  'd3-2': IMG + 'tst_night.jpg',
+  'd3-3': IMG + 'disneyland.jpg',
+  'd3-4': IMG + 'disneyland.jpg',
+  'd3-5': IMG + 'disneyland.jpg',
+  'd4-1': IMG + 'food.jpg',
+  'd4-2': IMG + 'harbour.jpg',
+  'd4-3': IMG + 'skyline.jpg',
+  'd4-4': IMG + 'peak.jpg',
+  'd4-5': IMG + 'peak.jpg',
+  'd4-6': IMG + 'skyline.jpg',
+  'd4-4b': IMG + 'skyline.jpg',
+  'd4-5b': IMG + 'peak.jpg',
+  'd4-6b': IMG + 'peak.jpg',
+  'd5-1': IMG + 'tst_night.jpg',
+  'd5-2': IMG + 'cathay.jpg',
+  'd5-3': IMG + 'food.jpg',
+  'd5-4': IMG + 'cathay.jpg'
+};
+
+function photoForStop(item, day) {
+  return (item && (STOP_PHOTOS[item.id] || item.inlinePhoto)) || day.photo || IMG + 'skyline.jpg';
+}
+
 function nextStop(day, now) {
   if (!day) return null;
   const remaining = day.items.filter(it => !it.done);
-  if (!remaining.length) return { complete: true, label: '当天行程已全部打卡' };
+  if (!remaining.length) {
+    return { complete: true, label: '当天行程已全部打卡', photo: day.photo || IMG + 'skyline.jpg' };
+  }
   const live = day.id === now.liveDayId;
   function delta(it) {
     const [hours, minutes] = it.time.split(':').map(Number);
@@ -83,7 +121,12 @@ function nextStop(day, now) {
   const label = !live ? '下一站' : wait < 0 ? '今天最后一项待打卡' : wait === 0
     ? '已到计划时间' : '距计划时间 ' + (wait >= 60 ? Math.floor(wait / 60) + ' 小时 ' : '') + (wait % 60) + ' 分钟';
   const active = live && day.items.filter(it => delta(it) < 0).pop();
-  return { item, label, current: active && !active.done && active !== item ? active.title : '' };
+  return {
+    item,
+    label,
+    photo: photoForStop(item, day),
+    current: active && !active.done && active !== item ? active.title : ''
+  };
 }
 
 // 只连接同城的有效坐标。跨城段分开显示，避免地图被拉到全国尺度。

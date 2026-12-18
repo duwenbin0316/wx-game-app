@@ -14,9 +14,25 @@ test('UTC+8 日期、跨年、下一站和已打卡状态', () => {
   const day = plan.buildDays('peakFirst', 'avenue', {})[1];
   const next = plan.nextStop(day, at(1, '18:15'));
   assert.equal(next.item.time, '18:30');
+  assert.equal(next.photo, '/pkg-hk-trip/images/fireworks.jpg');
   assert.ok(next.label.includes('15 分钟'));
   day.items.forEach(item => { item.done = true; });
-  assert.equal(plan.nextStop(day, at(1, '18:16')).complete, true);
+  const finished = plan.nextStop(day, at(1, '18:16'));
+  assert.equal(finished.complete, true);
+  assert.equal(finished.photo, '/pkg-hk-trip/images/fireworks.jpg');
+
+  const fs = require('node:fs');
+  const path = require('node:path');
+  for (const mode of ['peakFirst', 'busFirst']) {
+    for (const d of plan.buildDays(mode, 'harbour', {})) {
+      for (let i = 0; i < d.items.length; i++) {
+        const snap = plan.nextStop(d, at(0, '00:00', -1));
+        assert.ok(snap.photo.startsWith('/pkg-hk-trip/images/'));
+        assert.ok(fs.existsSync(path.join(__dirname, '../miniprogram', snap.photo)));
+        d.items[i].done = true;
+      }
+    }
+  }
 });
 
 test('两套晚间路线和三个跨年候选点均投影到总览、时间轴和地图', () => {

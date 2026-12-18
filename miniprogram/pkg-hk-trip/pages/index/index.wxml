@@ -248,19 +248,31 @@
 
   <!-- ══════════════ ② 每日详情页（D1 - D5） ══════════════ -->
   <view class="body" wx:elif="{{activeTab !== 'tips'}}">
-    <view class="focus-card" wx:if="{{next}}">
-      <view class="focus-label">
-        <text>{{currentDay.dayLabel}}　/　{{next.label}}</text>
-        <text wx:if="{{!next.complete}}" class="focus-time">{{next.item.time}}</text>
-      </view>
-      <block wx:if="{{!next.complete}}">
-        <text class="focus-title">{{next.item.title}}</text>
-        <text class="focus-current" wx:if="{{next.current}}">上一项 · {{next.current}}</text>
-        <view class="focus-actions">
-          <view class="focus-action focus-main" bindtap="onToggleStep" data-id="{{next.item.id}}">✓　打卡</view>
-          <view class="focus-action" wx:if="{{next.item.loc}}" bindtap="onNavigate" data-loc="{{next.item.loc}}">打开导航　↗</view>
+    <view class="focus-card {{next.complete ? 'focus-card-done' : ''}}" wx:if="{{next}}">
+      <image
+        wx:for="{{[next.photo]}}"
+        wx:key="*this"
+        class="focus-bg"
+        src="{{item}}"
+        mode="aspectFill"
+      />
+      <view class="focus-scrim"></view>
+      <view class="focus-inner">
+        <view class="focus-label">
+          <text>{{currentDay.dayLabel}}　/　{{next.label}}</text>
+          <text wx:if="{{!next.complete}}" class="focus-time">{{next.item.time}}</text>
+          <text wx:else class="focus-done-badge">✓ 全部完成</text>
         </view>
-      </block>
+        <block wx:if="{{!next.complete}}">
+          <text class="focus-title">{{next.item.title}}</text>
+          <text class="focus-current" wx:if="{{next.current}}">上一项 · {{next.current}}</text>
+          <view class="focus-actions">
+            <view class="focus-action focus-main" bindtap="onToggleStep" data-id="{{next.item.id}}">✓　打卡</view>
+            <view class="focus-action" wx:if="{{next.item.loc}}" bindtap="onNavigate" data-loc="{{next.item.loc}}">打开导航　↗</view>
+          </view>
+        </block>
+        <text wx:else class="focus-complete-sub">{{currentDay.title}} · 这一天的美好回忆已收齐</text>
+      </view>
     </view>
     <view class="mode-switch">
       <view class="mode-choice {{!showMap ? 'mode-active' : ''}}" bindtap="onChangeView" data-view="list">时间轴</view>
