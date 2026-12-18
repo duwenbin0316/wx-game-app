@@ -31,6 +31,13 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Check guide chapters and offline resources
+        run: |
+          node --test tests/hk-film.test.js
+          test -s miniprogram/pkg-hk-film/guide.mp4
+          test -s miniprogram/pkg-hk-film/poster.jpg
+          du -ab miniprogram/pkg-hk-film | tail -1
+
       - name: Cache miniprogram-ci
         id: cache-ci
         uses: actions/cache@v4
@@ -50,6 +57,7 @@ jobs:
         run: echo "${{ secrets.WECHAT_PRIVATE_KEY }}" > private.wxe5b06e8c6ba926fc.key
 
       - name: Upload miniprogram
+        timeout-minutes: 4
         run: |
           miniprogram-ci upload \
             --pp . \
