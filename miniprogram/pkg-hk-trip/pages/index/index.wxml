@@ -9,9 +9,18 @@
       class="custom-nav-inner"
       style="top: {{navTop}}px; height: {{navHeight}}px;"
     >
-      <view class="nav-pill {{isScrolled ? 'nav-pill-solid' : ''}}" bindtap="onNavBack">
-        <text class="nav-pill-icon">{{canGoBack ? '‹' : '⌂'}}</text>
-        <text class="nav-pill-text">{{canGoBack ? '大厅' : '首页'}}</text>
+      <view class="nav-left">
+        <view class="nav-pill {{isScrolled ? 'nav-pill-solid' : ''}}" bindtap="onNavBack">
+          <text class="nav-pill-icon">{{canGoBack ? '‹' : '⌂'}}</text>
+          <text class="nav-pill-text">{{canGoBack ? '大厅' : '首页'}}</text>
+        </view>
+        <view class="record record-{{musicState}}" bindtap="onMusic" bindlongpress="onMusic"
+          hover-class="record-touch" aria-role="button"
+          aria-label="{{(musicState === 'off' ? '播放音乐' : '暂停音乐') + '，长按换歌'}}">
+          <view class="record-groove"></view>
+          <text wx:if="{{musicState === 'off'}}" class="record-note">♪</text>
+          <view wx:elif="{{musicState === 'playing'}}" class="record-pause"></view>
+        </view>
       </view>
       <text class="nav-center-title {{isScrolled ? 'nav-center-title-show' : ''}}">香港跨年攻略</text>
     </view>

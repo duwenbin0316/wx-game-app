@@ -16,6 +16,7 @@ const { flights, spots: NYE_SPOTS, clock, buildDays, nextStop, routeFor, liveMom
 const companion = require('./companion');
 const { photoCredits, coverFor, stageCover, resolveCover, panorama, markersFor } = require('./overview');
 const { createShow } = require('./fireworks');
+const { createMusic } = require('./music');
 const HKD_RATE = 0.93;
 
 Page({
@@ -25,6 +26,7 @@ Page({
     navHeight: 32,
     navBarHeight: 88,
     isScrolled: false,
+    musicState: 'off',
     canGoBack: true,
     flights,
     tripBadgeText: '',
@@ -97,6 +99,7 @@ Page({
   },
 
   onShow() {
+    if (this._music) this._music.show();
     this._refreshClock();
     this._syncJourney();
     clearInterval(this._poll);
@@ -107,6 +110,7 @@ Page({
   },
 
   onHide() {
+    if (this._music) this._music.hide();
     this._stopFireworks();
     clearInterval(this._poll);
     clearTimeout(this._editTimer);
@@ -114,6 +118,7 @@ Page({
   },
 
   onUnload() {
+    if (this._music) this._music.destroy();
     this._disposed = true;
     this._stopFireworks();
     clearInterval(this._poll);
@@ -271,7 +276,20 @@ Page({
     if (loc) this._openLocation(loc);
   },
 
+  onMusic(e) {
+    try {
+      if (!this._music) {
+        this._music = createMusic(wx, musicState => this.setData({ musicState }));
+      }
+      if (e.type === 'longpress') this._music.menu();
+      else this._music.toggle();
+    } catch (error) {
+      wx.showToast({ title: '音乐暂时不可用', icon: 'none' });
+    }
+  },
+
   onOpenFilm() {
+    if (this._music) this._music.pause();
     wx.navigateTo({
       url: '/pkg-hk-film/pages/player/index',
       fail: () => wx.showToast({ title: '视频加载失败，请重试', icon: 'none' })

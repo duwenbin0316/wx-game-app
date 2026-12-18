@@ -36,11 +36,53 @@ page {
   justify-content: center;
 }
 
-.nav-pill {
+.nav-left {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 14rpx;
+}
+
+.record {
+  display: flex;
+  position: relative;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  width: 62rpx;
+  height: 62rpx;
+  color: #FFF2CE;
+  background: #103F39;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 2rpx solid #F5E1B7;
+}
+.record-touch { opacity: .72; }
+.record-groove {
+  position: absolute;
+  width: 46rpx;
+  height: 46rpx;
+  border-radius: 50%;
+  border: 2rpx solid rgba(255,235,188,.3);
+  border-top-color: #F9D68E;
+}
+.record-playing .record-groove, .record-loading .record-groove { animation: turnRecord 3s linear infinite; }
+.record-loading .record-groove { animation-duration: .8s; }
+.record-playing { background: #B43226; }
+.record-note { font-weight: 700; font-size: 32rpx; line-height: 1; }
+.record-pause { width: 8rpx; height: 19rpx; border-left: 5rpx solid; border-right: 5rpx solid; }
+@keyframes turnRecord {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-playing .record-groove { animation: none; }
+}
+
+.nav-pill {
   padding: 0 24rpx 0 18rpx;
   border-radius: 999rpx;
   background: rgba(11,25,38,.34);
