@@ -21,7 +21,8 @@ async function resolveFilm() {
   fs.writeFileSync(target, 'module.exports = ' + JSON.stringify({ ...film, fileID }) + ';\n');
 }
 
-resolveFilm().catch(() => {
+// The SDK retains network handles. The manifest is written synchronously before exit.
+resolveFilm().then(() => process.exit(0)).catch(() => {
   console.error('Unable to resolve the approved film in CloudBase');
   process.exit(1);
 });
