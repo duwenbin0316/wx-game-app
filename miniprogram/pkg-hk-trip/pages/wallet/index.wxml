@@ -15,13 +15,27 @@
   </view>
   <view class="paper">
     <view class="line">
-      <text>我的凭证</text>
+      <view class="line-left">
+        <text>我的凭证</text>
+        <text class="paper-count">{{(images[current.id] && images[current.id].length) || 0}} / 4</text>
+      </view>
       <view class="direction" wx:if="{{current.loc}}" bindtap="onLocation">打开导航 ↗</view>
     </view>
-    <text class="hint">每张卡可添加 4 张图片，仅存本机，清理小程序数据后会丢失。请保留原件。</text>
-    <view wx:for="{{images[current.id]}}" wx:key="*this" class="receipt">
-      <view class="view-file" bindtap="onPreview" data-index="{{index}}">{{current.kind}} · 凭证 {{index + 1}}　↗</view>
-      <view class="delete" bindtap="onRemove" data-index="{{index}}">移除</view>
+    <text class="hint">可存 4 张门票二维码、订单截图或车位照片（仅存本机，点缩略图即刻放大扫码）。</text>
+    <view class="receipt-grid" wx:if="{{images[current.id] && images[current.id].length}}">
+      <view wx:for="{{images[current.id]}}" wx:key="*this" class="receipt-card">
+        <image
+          class="receipt-thumb"
+          src="{{item}}"
+          mode="aspectFill"
+          bindtap="onPreview"
+          data-index="{{index}}"
+        />
+        <view class="receipt-bar">
+          <text class="receipt-label" bindtap="onPreview" data-index="{{index}}">凭证 {{index + 1}}</text>
+          <text class="receipt-del" bindtap="onRemove" data-index="{{index}}">移除</text>
+        </view>
+      </view>
     </view>
     <view wx:if="{{!images[current.id] || images[current.id].length !== 4}}" class="add" bindtap="onAdd" hover-class="pressed">＋　添加票据或照片</view>
   </view>

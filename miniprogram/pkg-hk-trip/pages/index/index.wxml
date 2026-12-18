@@ -102,7 +102,7 @@
           <view class="atlas-action atlas-size" bindtap="onAtlasSize" hover-class="atlas-pressed">{{atlasFull ? '收起' : '全屏 ↗'}}</view>
         </view>
         <view class="atlas-viewport">
-          <map wx:if="{{!showTaxiModal && !showCalcModal && !lightboxSrc}}"
+          <map wx:if="{{!showTaxiModal && !showCalcModal && !lightboxSrc && !showFireworks}}"
             id="journey-map" class="atlas-map"
             latitude="{{atlas.center.latitude}}" longitude="{{atlas.center.longitude}}"
             scale="11" include-points="{{atlas.bounds}}" markers="{{atlas.markers}}"
@@ -274,6 +274,25 @@
         <text wx:else class="focus-complete-sub">{{currentDay.title}} · 这一天的美好回忆已收齐</text>
       </view>
     </view>
+
+    <!-- Day 2 跨年零点倒计时 / Day 4 17:48 太平山顶日落实时提醒 -->
+    <view class="moment-banner moment-{{moment.kind}}" wx:if="{{moment}}">
+      <view class="moment-main">
+        <view class="moment-top">
+          <text class="moment-badge">{{moment.badge}}</text>
+          <text class="moment-title">{{moment.title}}</text>
+        </view>
+        <text class="moment-sub">{{moment.sub}}</text>
+      </view>
+      <view
+        wx:if="{{moment.canFireworks}}"
+        class="moment-btn"
+        hover-class="moment-btn-pressed"
+        bindtap="onOpenFireworks"
+      >
+        <text>放烟花 ✨</text>
+      </view>
+    </view>
     <view class="mode-switch">
       <view class="mode-choice {{!showMap ? 'mode-active' : ''}}" bindtap="onChangeView" data-view="list">时间轴</view>
       <view class="mode-choice {{showMap ? 'mode-active' : ''}}" bindtap="onChangeView" data-view="map">路线地图</view>
@@ -284,7 +303,7 @@
         <text>{{route.city === 'hkg' ? '香港' : '出发地'}} · {{route.stops.length}} 个地点</text>
         <view wx:if="{{route.crossCity}}" class="city-toggle" bindtap="onMapCity">切换至{{route.city === 'hkg' ? '出发地' : '香港'}} ⇄</view>
       </view>
-      <map wx:if="{{!showTaxiModal && !showCalcModal && !lightboxSrc}}" class="route-map"
+      <map wx:if="{{!showTaxiModal && !showCalcModal && !lightboxSrc && !showFireworks}}" class="route-map"
         latitude="{{route.center.latitude}}" longitude="{{route.center.longitude}}" scale="14"
         markers="{{route.markers}}" include-points="{{route.bounds}}" polyline="{{route.lines}}"
         bindmarkertap="onMarker" />
@@ -577,6 +596,30 @@
       </view>
     </view>
 
+    <!-- 港式茶餐厅地道点单黑话速查 -->
+    <view class="panel-card">
+      <view class="panel-head">
+        <text class="panel-title">茶餐厅点单小抄</text>
+        <text class="panel-meta">点卡片可复制</text>
+      </view>
+      <view class="order-grid">
+        <view
+          wx:for="{{cantoneseOrder}}"
+          wx:key="term"
+          class="order-card"
+          data-text="{{item.term}}"
+          data-tip="已复制：{{item.term}}"
+          bindtap="onCopyText"
+        >
+          <view class="order-top">
+            <text class="order-term">{{item.term}}</text>
+            <text class="order-pron">{{item.pron}}</text>
+          </view>
+          <text class="order-meaning">{{item.meaning}}</text>
+        </view>
+      </view>
+    </view>
+
     <!-- 香港街头防坑急救锦囊 -->
     <view class="panel-card">
       <view class="panel-head">
@@ -755,6 +798,24 @@
         <text>{{lightboxCredit.author}} · {{lightboxCredit.license}}　复制出处</text>
       </view>
       <text class="lightbox-hint">双指缩放 · 轻点关闭</text>
+    </view>
+  </view>
+
+  <!-- ══════════════ 弹层 4：2027 维港跨年烟花互动彩蛋 ══════════════ -->
+  <view class="fw-overlay" wx:if="{{showFireworks}}">
+    <canvas
+      id="nye-canvas"
+      type="2d"
+      class="fw-canvas"
+      bindtap="onTapFireworksSky"
+    ></canvas>
+    <view class="fw-close" style="top: {{navTop}}px; height: {{navHeight}}px;" bindtap="onCloseFireworks">
+      <text>× 收起</text>
+    </view>
+    <view class="fw-card" catchtap="noop">
+      <text class="fw-year">HAPPY NEW YEAR · 2027</text>
+      <text class="fw-msg">给秋酱：愿维多利亚港 2027 的第一束流金烟花，照亮我们一整年的开心与好运 ✨</text>
+      <text class="fw-hint">轻点夜空任意位置，亲手再放一朵烟花</text>
     </view>
   </view>
 </view>

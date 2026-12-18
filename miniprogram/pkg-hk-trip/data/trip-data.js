@@ -712,6 +712,17 @@ const HK_QUICK_TIPS = [
   { k: '紧急与酒店电话', v: '香港紧急求助 999｜龙堡国际前台 +852 2376 1111｜国泰客服 +852 2747 3333' }
 ];
 
+const CANTONESE_ORDER = [
+  { term: '烘底', pron: 'hung dai', meaning: '澳牛必点！多士烤得外脆内软，配炒蛋绝配' },
+  { term: '茶走', pron: 'cha zau', meaning: '丝袜奶茶改加炼奶不加砂糖，更香滑浓郁' },
+  { term: '冻柠茶少甜', pron: 'siu tim', meaning: '冰柠檬茶少糖（注意「走冰」常需加 HKD 2–3）' },
+  { term: '细蓉', pron: 'sai yung', meaning: '麦文记正宗小碗鲜虾云吞面，面底云吞面' },
+  { term: '飞边', pron: 'fei bin', meaning: '三明治或厚多士切掉吐司边，口感更软' },
+  { term: '鸳鸯', pron: 'yun yeung', meaning: '港式丝袜奶茶与咖啡混合的经典地道饮品' },
+  { term: '唔该埋单', pron: 'm goi maai daan', meaning: '劳驾结账！（冰室吃饭举手喊一句）' },
+  { term: '唔该借借', pron: 'm goi ze ze', meaning: '麻烦借过一下（跨年人群与港铁超好用）' }
+];
+
 const PRICE_REFS = [
   { label: '叮叮车', hkd: '3.3' },
   { label: '天星小轮', hkd: '6.5' },
@@ -751,6 +762,7 @@ module.exports = {
   PARKING_OPTIONS,
   FOOD_GROUPS,
   HK_QUICK_TIPS,
+  CANTONESE_ORDER,
   PRICE_REFS,
   BUDGET_ITEMS,
   DEFAULT_CHECKLIST

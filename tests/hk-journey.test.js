@@ -36,6 +36,17 @@ test('UTC+8 日期、跨年、下一站和已打卡状态', () => {
       }
     }
   }
+
+  // Day 2 跨年倒计时与 Day 4 日落倒计时
+  const built = plan.buildDays('peakFirst', 'harbour', {});
+  assert.equal(plan.liveMoment(built[0], at(0, '14:00')), null);
+  const nyeLive = plan.liveMoment(built[1], at(1, '23:15'));
+  assert.equal(nyeLive.canFireworks, true);
+  assert.ok(nyeLive.title.includes('45 分钟'));
+  const sunsetBefore = plan.liveMoment(built[3], at(3, '17:08'));
+  assert.ok(sunsetBefore.title.includes('40 分钟'));
+  const blueHour = plan.liveMoment(built[3], at(3, '18:00'));
+  assert.ok(blueHour.badge.includes('蓝调'));
 });
 
 test('两套晚间路线和三个跨年候选点均投影到总览、时间轴和地图', () => {

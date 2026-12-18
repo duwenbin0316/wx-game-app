@@ -12,7 +12,7 @@ function cards(state) {
     { id: 'nye', kind: '跨年计划', code: 'NYE', date: DAYS[1].date, title: spot.name,
       main: spot.planTime + '  计划抵达', note: '开放情况和入场安排以当日公告为准。', loc: spot.loc },
     { id: 'park', kind: '乐园', code: 'HKDL', date: DAYS[2].date, title: '香港迪士尼乐园',
-      main: '欣澳换乘迪士尼线', note: '提前核对入园预约，留好两人的门票。' },
+      main: '欣澳换乘迪士尼线', note: '提前核对入园预约，留好两人的门票。', loc: DAYS[2].items[2].loc },
     { id: 'back', kind: '返程航班', code: flights.back.number, date: flights.back.date, title: '返程 · 离开香港',
       main: flights.back.time + '  起飞　→　' + flights.back.arrival + '  抵达', note: '出发前核对航班时间和行李托运要求。' },
     { id: 'car', kind: '停车', code: 'PARK', date: flights.back.date, title: '机场停车',

@@ -6,14 +6,16 @@ const {
   PARKING_OPTIONS,
   FOOD_GROUPS,
   HK_QUICK_TIPS,
+  CANTONESE_ORDER,
   PRICE_REFS,
   BUDGET_ITEMS,
   DEFAULT_CHECKLIST
 } = require('../../data/trip-data.js');
 
-const { flights, spots: NYE_SPOTS, clock, buildDays, nextStop, routeFor } = require('./plan');
+const { flights, spots: NYE_SPOTS, clock, buildDays, nextStop, routeFor, liveMoment } = require('./plan');
 const companion = require('./companion');
 const { photoCredits, coverFor, stageCover, resolveCover, panorama, markersFor } = require('./overview');
+const { createShow } = require('./fireworks');
 const HKD_RATE = 0.93;
 
 Page({
@@ -37,6 +39,7 @@ Page({
     showMap: false,
     route: null,
     next: null,
+    moment: null,
     syncStatus: '',
     canInvite: false,
     hasRoom: false,
@@ -61,6 +64,7 @@ Page({
     parkingOptions: PARKING_OPTIONS,
     foodGroups: FOOD_GROUPS,
     hkQuickTips: HK_QUICK_TIPS,
+    cantoneseOrder: CANTONESE_ORDER,
     priceRefs: PRICE_REFS,
     budgetItems: BUDGET_ITEMS,
 
@@ -78,7 +82,8 @@ Page({
 
     lightboxSrc: '',
     lightboxCredit: null,
-    lightboxCaption: ''
+    lightboxCaption: '',
+    showFireworks: false
   },
 
   onLoad(options) {
@@ -102,6 +107,7 @@ Page({
   },
 
   onHide() {
+    this._stopFireworks();
     clearInterval(this._poll);
     clearTimeout(this._editTimer);
     if (Object.keys(this._session.pending).length) this._syncJourney();
@@ -109,6 +115,7 @@ Page({
 
   onUnload() {
     this._disposed = true;
+    this._stopFireworks();
     clearInterval(this._poll);
     clearTimeout(this._editTimer);
   },
@@ -166,7 +173,8 @@ Page({
       parkingNote: state.parkingNote,
       tripBadgeText: now.text,
       liveDayId: now.liveDayId,
-      next: nextStop(currentDay, now)
+      next: nextStop(currentDay, now),
+      moment: liveMoment(currentDay, now)
     };
     // 只保留上一次已加载的底图和这次要显示的图。打卡或同步时不重播动画。
     const layers = this.data.coverLayers;
@@ -203,7 +211,12 @@ Page({
       this._renderPlan(now.liveDayId);
       return;
     }
-    this.setData({ tripBadgeText: now.text, liveDayId: now.liveDayId, next: nextStop(this.data.currentDay, now) });
+    this.setData({
+      tripBadgeText: now.text,
+      liveDayId: now.liveDayId,
+      next: nextStop(this.data.currentDay, now),
+      moment: liveMoment(this.data.currentDay, now)
+    });
   },
 
   onAtlasPin(event) {
@@ -509,6 +522,45 @@ Page({
       lightboxCredit: null,
       lightboxCaption: ''
     });
+  },
+
+  // ── 2027 维港跨年烟花 Canvas 2D 互动彩蛋 ──
+  onOpenFireworks() {
+    this._haptic();
+    this.setData({ showFireworks: true }, () => {
+      wx.nextTick(() => {
+        if (this._disposed || !this.data.showFireworks) return;
+        const dpr = wx.getSystemInfoSync().pixelRatio || 2;
+        wx.createSelectorQuery()
+          .select('#nye-canvas')
+          .fields({ node: true, size: true })
+          .exec(res => {
+            if (!res || !res[0] || !res[0].node || this._disposed || !this.data.showFireworks) return;
+            this._stopFireworks();
+            this._fireworksShow = createShow(res[0].node, res[0].width, res[0].height, dpr);
+          });
+      });
+    });
+  },
+
+  onTapFireworksSky(e) {
+    if (!this._fireworksShow) return;
+    this._haptic();
+    const x = e.detail && typeof e.detail.x === 'number' ? e.detail.x : 180;
+    const y = e.detail && typeof e.detail.y === 'number' ? e.detail.y : 200;
+    this._fireworksShow.launchAt(x, y);
+  },
+
+  onCloseFireworks() {
+    this._stopFireworks();
+    this.setData({ showFireworks: false });
+  },
+
+  _stopFireworks() {
+    if (this._fireworksShow) {
+      this._fireworksShow.stop();
+      this._fireworksShow = null;
+    }
   },
 
   noop() {},

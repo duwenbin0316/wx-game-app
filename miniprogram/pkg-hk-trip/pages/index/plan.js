@@ -148,4 +148,87 @@ function routeFor(day, city) {
     lines: coords.length > 1 ? [{ points: coords, color: '#B94F2AFF', width: 4, dottedLine: true }] : [] };
 }
 
-module.exports = { flights, spots, clock, buildDays, nextStop, routeFor };
+function formatSpan(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return (h > 0 ? h + ' 小时 ' : '') + m + ' 分钟';
+}
+
+// Day 2 跨年零点与 Day 4 17:48 太平山顶日落实时提醒
+function liveMoment(day, now) {
+  if (!day) return null;
+  if (day.id === 'd2') {
+    const live = now.liveDayId === 'd2';
+    const toMidnight = 24 * 60 - now.minutes;
+    if (!live) {
+      return {
+        kind: 'nye',
+        badge: '跨年倒数',
+        title: '23:00 许愿流星 · 00:00 维港跨年烟花',
+        sub: '提前在下方选好机位，散场沿外围大路步行 15 分钟回酒店',
+        canFireworks: true
+      };
+    }
+    const meteorOn = now.minutes >= 23 * 60;
+    return {
+      kind: 'nye',
+      badge: meteorOn ? '🌠 流星时段' : '🎆 跨年倒计时',
+      title: meteorOn
+        ? '距 2027 零点主烟花还有 ' + formatSpan(toMidnight)
+        : '距 2027 维港跨年烟花还有 ' + formatSpan(toMidnight),
+      sub: meteorOn ? '每 15 分钟发射四色许愿流星，准备好手机录像！' : '17:30 起尖沙咀分阶段封路，记得提前回酒店添衣充电',
+      canFireworks: true
+    };
+  }
+  if (day.id === 'd4') {
+    const sunsetMin = 17 * 60 + 48; // 17:48 香港冬季精准日落
+    const live = now.liveDayId === 'd4';
+    if (!live) {
+      return {
+        kind: 'sunset',
+        badge: '日落时刻',
+        title: '1 月 2 日香港日落 17:48 · 蓝调亮灯 17:50–18:15',
+        sub: '方案 A 建议 16:00 前坐山顶缆车；方案 B 17:05 乘 H2K 追晚霞',
+        canFireworks: false
+      };
+    }
+    const diff = sunsetMin - now.minutes;
+    if (diff > 120) {
+      return {
+        kind: 'sunset',
+        badge: '🌅 日落倒计时',
+        title: '距 17:48 维港日落还有 ' + formatSpan(diff),
+        sub: '悠闲逛完中环古迹，建议 15:40 左右到花园道坐山顶缆车',
+        canFireworks: false
+      };
+    }
+    if (diff > 0) {
+      return {
+        kind: 'sunset',
+        badge: '🌅 黄金时刻',
+        title: '距 17:48 日落仅剩 ' + formatSpan(diff),
+        sub: '抓紧上山走 15 分钟卢吉道占悬崖观景位（或准备乘 17:05 H2K）',
+        canFireworks: false
+      };
+    }
+    if (diff >= -35) {
+      return {
+        kind: 'sunset',
+        badge: '🌆 蓝调时刻',
+        title: '维港两岸万家灯火正在点亮！',
+        sub: '拍完蓝调大片后原路返回凌霄阁，乘 15 路下山接 H2K 飞车',
+        canFireworks: false
+      };
+    }
+    return {
+      kind: 'sunset',
+      badge: '🌃 维港夜色',
+      title: '夜色已全亮 · 适合敞篷飞车夜游回尖沙咀',
+      sub: 'H2K 抢二层左侧靠窗位，红隧与海旁灯光视野最佳',
+      canFireworks: false
+    };
+  }
+  return null;
+}
+
+module.exports = { flights, spots, clock, buildDays, nextStop, routeFor, liveMoment };
