@@ -25,37 +25,39 @@
       bindload="onCoverLoad" binderror="onCoverError" />
     <view class="hero-scrim"></view>
     <view class="hero-content" wx:for="{{[cover]}}" wx:key="photo">
-      <view class="hero-kicker">
-        <view class="hero-rule"></view>
-        <text>HONG KONG</text>
-        <text class="hero-date">{{item.subtitle}}</text>
+      <view class="tram-mark" aria-hidden="true"></view>
+      <view class="hero-copy">
+        <view class="hero-kicker">
+          <text>HONG KONG</text>
+          <text class="hero-date">{{item.subtitle}}</text>
+        </view>
+        <text class="hero-title">{{item.title}}</text>
+      </view>
+      <view class="hero-aside" wx:if="{{activeTab === 'overview' || activeTab === 'tips'}}">
         <view wx:if="{{activeTab === 'overview'}}" class="film-entry" catchtap="onOpenFilm"
           hover-class="film-pressed" aria-role="button" aria-label="播放 36 秒香港旅行攻略">
           <view class="film-play"></view>
           <text>36 秒攻略</text>
         </view>
-      </view>
-      <view class="hero-line">
-        <text class="hero-title">{{item.title}}</text>
-        <text class="hero-count" wx:if="{{activeTab === 'overview' || activeTab === 'tips'}}">{{tripBadgeText}}</text>
+        <text class="hero-count">{{tripBadgeText}}</text>
       </view>
     </view>
   </view>
 
   <!-- 悬浮随身三大实用按钮（4目的地打车卡 / 双向汇率算盘 / 旅行卡包） -->
   <view class="quick-dock">
-    <view class="dock-btn" data-id="hotel" bindtap="onOpenTaxiCard">
-      <view class="line-icon icon-taxi"></view>
+    <view class="dock-btn" hover-class="dock-pressed" aria-role="button" aria-label="打车卡，向司机出示目的地" data-id="hotel" bindtap="onOpenTaxiCard">
+      <view class="dock-art icon-taxi"></view>
       <text class="dock-label">打车卡</text>
     </view>
     <view class="dock-divider"></view>
-    <view class="dock-btn" bindtap="onOpenCalcModal">
-      <view class="line-icon icon-rate"></view>
+    <view class="dock-btn" hover-class="dock-pressed" aria-role="button" bindtap="onOpenCalcModal">
+      <view class="dock-art icon-rate"></view>
       <text class="dock-label">汇率换算</text>
     </view>
     <view class="dock-divider"></view>
-    <view class="dock-btn" bindtap="onWallet">
-      <view class="line-icon icon-wallet"></view>
+    <view class="dock-btn" hover-class="dock-pressed" aria-role="button" bindtap="onWallet">
+      <view class="dock-art icon-wallet"></view>
       <text class="dock-label">旅行卡包</text>
     </view>
   </view>
@@ -68,9 +70,10 @@
         wx:key="id"
         class="tab-cell {{activeTab === item.id ? 'tab-cell-active' : ''}}"
         data-id="{{item.id}}"
-        bindtap="onSelectTab"
+        bindtap="onSelectTab" aria-role="button" aria-label="{{item.top + item.sub + (activeTab === item.id ? '，已选中' : '')}}"
       >
         <text class="tab-cell-top">{{item.top}}</text>
+        <view class="rail" aria-hidden="true"><view class="rail-stop"></view></view>
         <text class="tab-cell-sub">{{item.sub}}</text>
       </view>
     </view>
@@ -618,9 +621,14 @@
 
   <!-- ══════════════ 弹层 1：4 目的地香港繁体打车卡 ══════════════ -->
   <view class="modal-mask" wx:if="{{showTaxiModal}}" bindtap="onCloseTaxiCard">
-    <view class="modal-sheet" catchtap="noop">
-      <view class="modal-handle"></view>
-      <text class="modal-kicker">选择目的地，向司机出示</text>
+    <view class="modal-sheet taxi-sheet" catchtap="noop">
+      <view class="taxi-head">
+        <view class="taxi-car icon-taxi" aria-hidden="true"></view>
+        <text class="taxi-title">的士</text>
+        <text class="taxi-latin">TAXI</text>
+        <text class="taxi-hint">向司机出示</text>
+        <view class="taxi-close" bindtap="onCloseTaxiCard" aria-role="button" aria-label="关闭打车卡">×</view>
+      </view>
 
       <view class="taxi-tabs">
         <view
@@ -628,17 +636,23 @@
           wx:key="id"
           class="taxi-tab {{activeTaxiId === item.id ? 'taxi-tab-active' : ''}}"
           data-id="{{item.id}}"
-          bindtap="onSelectTaxiDest"
+          bindtap="onSelectTaxiDest" aria-role="button" aria-label="{{item.tab + (activeTaxiId === item.id ? '，已选中' : '')}}"
         >
           <text>{{item.tab}}</text>
         </view>
       </view>
 
       <view class="taxi-sign">
-        <text class="taxi-cn-big">{{activeTaxiCard.cnTitle}}</text>
-        <text class="taxi-cn-addr">{{activeTaxiCard.cnAddress}}</text>
-        <view class="taxi-divider"></view>
-        <text class="taxi-en">{{activeTaxiCard.enText}}</text>
+        <view class="taxi-plate">
+          <view class="taxi-plate-head">
+            <text>唔該，去</text>
+            <view class="plate-rule"></view>
+            <view class="plate-arrow" aria-hidden="true"></view>
+          </view>
+          <text class="taxi-cn-big">{{activeTaxiCard.cnTitle}}</text>
+          <text class="taxi-cn-addr">{{activeTaxiCard.cnAddress}}</text>
+          <text class="taxi-en">{{activeTaxiCard.enText}}</text>
+        </view>
       </view>
       <text class="taxi-note">{{activeTaxiCard.fareTip}}</text>
 

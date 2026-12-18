@@ -1,6 +1,6 @@
 page {
-  background: #F6F7F8;
-  color: #1A2433;
+  background: #F6F3EA;
+  color: #182F2B;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
 }
 
@@ -22,7 +22,7 @@ page {
 }
 
 .custom-nav-shell-solid {
-  background: rgba(246,247,248,.96);
+  background: rgba(246,243,234,.98);
   backdrop-filter: blur(16rpx);
   border-bottom: 1rpx solid rgba(20, 33, 61, 0.06);
 }
@@ -54,8 +54,8 @@ page {
 
 .nav-pill-solid {
   background: #FFFFFF;
-  border-color: #E0E6E9;
-  color: #193248;
+  border-color: #DEDCD0;
+  color: #103F39;
 }
 
 .nav-pill:active {
@@ -77,7 +77,7 @@ page {
 .nav-center-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
   opacity: 0;
   transition: opacity 0.22s ease;
 }
@@ -92,7 +92,7 @@ page {
   width: 100%;
   height: 500rpx;
   overflow: hidden;
-  background: #152E43;
+  background: #122F2D;
 }
 
 .hero-img, .hero-scrim {
@@ -127,14 +127,17 @@ page {
 }
 
 .hero-scrim {
-  background: linear-gradient(180deg, rgba(6,18,34,.32), transparent 34%, rgba(6,18,34,.12) 48%, rgba(6,18,34,.84) 94%);
+  background: linear-gradient(180deg, rgba(6,18,34,.32), transparent 34%, rgba(6,18,34,.12) 48%, rgba(4,27,26,.88) 94%);
 }
 
 .hero-content {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
   position: absolute;
   left: 40rpx;
   right: 40rpx;
-  bottom: 80rpx;
+  bottom: 90rpx;
   color: #fff;
   text-shadow: 0 2rpx 12rpx rgba(0,0,0,.36);
   animation: coverTitle 400ms ease-out;
@@ -149,39 +152,50 @@ page {
   .hero-img-ready, .hero-content { animation: none; }
 }
 
-.hero-kicker, .hero-line {
+.tram-mark {
+  flex-shrink: 0;
+  width: 62rpx;
+  height: 106rpx;
+  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MiA4NiIgZmlsbD0ibm9uZSI+PGcgc3Ryb2tlPSIjZmZmNmQ5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMi44Ij48cGF0aCBkPSJNMjYgMTUgNDIgMk01IDE5aDQyTTE0IDE1VjExaDI0djQiLz48cmVjdCB4PSI3IiB5PSIxOSIgd2lkdGg9IjM4IiBoZWlnaHQ9IjU3IiByeD0iNSIgZmlsbD0iIzA4NTM0OSIvPjxwYXRoIGQ9Ik03IDQzaDM4TTcgNDloMzhNNyA2NWgzOE0yMCAyNXYxMk0zMiAyNXYxMk0xNSAyNWgyMnYxMkgxNXpNMTUgNTR2NmgyMnYtNk0yNiA1NHY2TTE0IDc2bC00IDdNMzggNzZsNCA3Ii8+PHBhdGggc3Ryb2tlPSIjZjJiZTY1IiBkPSJNOSA0NmgzNCIvPjwvZz48Y2lyY2xlIGZpbGw9IiNmZmU3YWQiIGN4PSIyNiIgY3k9IjcwIiByPSIzLjIiLz48L3N2Zz4=") center / contain no-repeat;
+}
+.hero-copy { flex: 1; min-width: 0; }
+.hero-kicker {
   display: flex;
   align-items: center;
-}
-
-.hero-kicker {
   font-size: 21rpx;
   letter-spacing: 4rpx;
   font-weight: 600;
-  gap: 16rpx;
-  margin-bottom: 12rpx;
+  color: #FFE6B1;
+  gap: 18rpx;
+  margin-bottom: 8rpx;
 }
-
-.hero-rule { width: 44rpx; height: 3rpx; background: #F2CC99; }
-.hero-date { letter-spacing: 1rpx; font-weight: 500; font-size: 23rpx; }
-.hero-line { justify-content: space-between; align-items: baseline; }
-.hero-title { font-size: 54rpx; font-weight: 600; letter-spacing: 3rpx; line-height: 1.22; }
-.hero-count { font-size: 24rpx; font-variant-numeric: tabular-nums; }
+.hero-date {
+  padding-left: 18rpx;
+  border-left: 2rpx solid rgba(255,240,211,.6);
+  color: #fff;
+  letter-spacing: 1rpx;
+  font-size: 22rpx;
+  line-height: 1.05;
+}
+.hero-title, .section-title, .atlas-title, .airport-code, .taxi-title {
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  font-weight: 700;
+}
+.hero-title { display: block; font-size: 56rpx; letter-spacing: 3rpx; line-height: 1.24; }
+.hero-aside { display: flex; flex-direction: column; align-items: flex-end; gap: 10rpx; }
+.hero-count { font-size: 23rpx; font-variant-numeric: tabular-nums; }
 
 .film-entry {
-  margin-left: auto;
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 12rpx;
-  padding: 0 22rpx;
+  padding: 0 20rpx;
   min-height: 58rpx;
-  border-radius: 40rpx;
-  border: 1rpx solid rgba(255,255,255,.4);
-  background: rgba(9,26,40,.56);
-  color: #fff;
+  border-radius: 10rpx;
+  background: #FFE9BA;
+  color: #123E37;
   font-size: 23rpx;
-  font-weight: 500;
+  font-weight: 650;
   letter-spacing: 1rpx;
   text-shadow: none;
 }
@@ -190,45 +204,55 @@ page {
   height: 0;
   border-top: 10rpx solid transparent;
   border-bottom: 10rpx solid transparent;
-  border-left: 16rpx solid #F3D5AC;
+  border-left: 16rpx solid #B93127;
 }
-.film-pressed { background: rgba(9,26,40,.84); }
+.film-pressed { background: #F2C178; }
 
-/* 随身工具 */
+/* 天星小轮的深绿与奶油色。图标直接放在样式里，离线也可用。 */
 .quick-dock {
   position: relative;
   z-index: 15;
-  margin: -46rpx 28rpx 10rpx;
-  background: #fff;
-  border-radius: 24rpx;
-  padding: 6rpx 10rpx;
+  margin: -50rpx 28rpx 10rpx;
+  background: #0A4940;
+  border-radius: 16rpx;
+  padding: 8rpx;
   display: flex;
   align-items: center;
-  box-shadow: 0 10rpx 34rpx rgba(20,42,61,.09);
+  box-shadow: 0 8rpx 20rpx rgba(6,51,40,.13);
 }
-
+.quick-dock::before {
+  content: "";
+  position: absolute;
+  top: 7rpx;
+  bottom: 7rpx;
+  left: 7rpx;
+  right: 7rpx;
+  pointer-events: none;
+  border: 1rpx solid rgba(255,234,187,.52);
+  border-radius: 10rpx;
+}
 .dock-btn {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  min-height: 86rpx;
+  min-height: 88rpx;
   line-height: 1.2;
 }
-.dock-btn:active { opacity: .6; }
-.dock-label { font-size: 25rpx; font-weight: 600; color: #193248; }
-.dock-divider { width: 1rpx; height: 28rpx; background: #DFE4E5; }
-
-.line-icon {
-  width: 34rpx;
-  height: 34rpx;
+.dock-pressed { opacity: .65; }
+.dock-label { font-size: 25rpx; font-weight: 600; color: #FFF6E0; }
+.dock-divider { width: 1rpx; height: 38rpx; background: rgba(255,234,187,.36); }
+.dock-art, .taxi-car, .line-icon {
   flex-shrink: 0;
   background: no-repeat center / contain;
 }
-.icon-taxi { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNDQxNTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjY1Ij48cGF0aCBkPSJNMyAxMWwyLjMtNWgxMy40bDIuMyA1TTIgMTNsMS0yaDE4bDEgMnY2SDJ6TTYgMTVoMm04IDBoMk01IDE5djJtMTQtMnYyTTkgNlYzaDZ2MyIvPjwvc3ZnPg=="); }
-.icon-rate { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNDQxNTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjY1Ij48cGF0aCBkPSJNMyA4aDE3bC01LTVNMjEgMTZINGw1IDUiLz48L3N2Zz4="); }
-.icon-wallet { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNDQxNTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjY1Ij48cGF0aCBkPSJNMjAgOEg1YTIgMiAwIDAxMC00aDEydjRNMyA2djEyYTIgMiAwIDAwMiAyaDE1VjhNMjEgMTJoLTVhMiAyIDAgMDAwIDRoNXoiLz48L3N2Zz4="); }
+.dock-art { width: 44rpx; height: 42rpx; }
+.line-icon { width: 34rpx; height: 34rpx; }
+.dock-art.icon-taxi { width: 68rpx; }
+.icon-taxi { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDggNjIiIGZpbGw9Im5vbmUiPjxwYXRoIGQ9Ik0zIDM0IDE3IDMwIDMxIDEzUTM0IDEwIDQxIDEwSDY2UTczIDEwIDc5IDE4TDg4IDMwIDEwMyAzNCAxMDYgNTBIM1oiIGZpbGw9IiNmZmY0ZGMiIHN0cm9rZT0iIzE5M2QzNiIgc3Ryb2tlLXdpZHRoPSIyIi8+PHBhdGggZD0iTTI0IDMwIDM2IDE1SDQ4VjMwWk01MyAxNUg2OUw4MiAzMEg1M1oiIGZpbGw9IiMyOTU2NTMiLz48cGF0aCBmaWxsPSIjZDkzYTJlIiBkPSJNMyAzNCAxNiAzMEg4OUwxMDQgMzQgMTA2IDQ5SDJaIi8+PHBhdGggZD0iTTMgNDdIMTA2VjUxSDJaIiBmaWxsPSIjZTJjNTkwIi8+PHBhdGggZD0iTTQ1IDEwIDQ3IDNINjFMNjMgMTBaIiBmaWxsPSIjZmZmNmQ5IiBzdHJva2U9IiNhNDI3MjAiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik0zIDM2SDExVjQxSDNaIiBmaWxsPSIjOTUyMDFjIi8+PHBhdGggZD0iTTk2IDM1aDh2NmgtOHpNNDYgMzRoLTd2Mmg3em0xOSAwaC03djJoN3oiIGZpbGw9IiNmZmY0YzIiLz48cGF0aCBkPSJNNTEgMzF2MTQiIHN0cm9rZT0iI2FmMjkyNCIgc3Ryb2tlLXdpZHRoPSIxLjciLz48ZyBmaWxsPSIjMTUyZTJkIiBzdHJva2U9IiNmYWVhZDAiIHN0cm9rZS13aWR0aD0iMiI+PGNpcmNsZSBjeD0iMjIiIGN5PSI0OSIgcj0iMTAiLz48Y2lyY2xlIGN4PSI4NCIgY3k9IjQ5IiByPSIxMCIvPjwvZz48ZyBmaWxsPSIjZjJkOWIzIj48Y2lyY2xlIGN4PSIyMiIgY3k9IjQ5IiByPSI0Ii8+PGNpcmNsZSBjeD0iODQiIGN5PSI0OSIgcj0iNCIvPjwvZz48L3N2Zz4="); }
+.icon-rate { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSI+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNyIgcj0iMTQiIGZpbGw9IiNkZjlkNDciLz48Y2lyY2xlIGN4PSIxNiIgY3k9IjE3IiByPSIxMC41IiBzdHJva2U9IiNmZmUwYTAiIHN0cm9rZS13aWR0aD0iMiIvPjxjaXJjbGUgY3g9IjI1IiBjeT0iMjQiIHI9IjEzIiBzdHJva2U9IiMxMDNmMzkiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0iI2ZmZTJhNCIvPjxwYXRoIHN0cm9rZT0iIzgyNTMyNiIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZD0iTTI5IDE5aC02YTIuNSAyLjUgMCAwIDAgMCA1aDRhMi41IDIuNSAwIDAgMSAwIDVoLTZtNC0xM3YxNiIvPjwvc3ZnPg=="); }
+.icon-wallet { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NiA0MCIgZmlsbD0ibm9uZSI+PGcgdHJhbnNmb3JtPSJyb3RhdGUoLTEyIDIyIDE5KSI+PHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjMzIiBoZWlnaHQ9IjI3IiBmaWxsPSIjZGY1NzQxIiByeD0iMyIvPjwvZz48cGF0aCBkPSJNMyAxMUg0M1YyMEE0IDQgMCAwIDAgNDMgMjhWMzZIM1YyOEE0IDQgMCAwIDAgMyAyMFoiIGZpbGw9IiNmZmVkYzkiLz48cGF0aCBkPSJNMzEgMTJ2MjMiIHN0cm9rZT0iI2EzNDkyYSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtZGFzaGFycmF5PSI0IDMiLz48cGF0aCBzdHJva2U9IiMxMjU1NGIiIHN0cm9rZS13aWR0aD0iMyIgZD0iTTExIDIwSDI2TTExIDI2SDIxIi8+PC9zdmc+"); }
 .icon-pin { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNDQxNTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjY1Ij48cGF0aCBkPSJNMTkgMTBjMCA1LTcgMTEtNyAxMVM1IDE1IDUgMTBhNyA3IDAgMTExNCAwek0xNC41IDEwYTIuNSAyLjUgMCAxMS01IDAgMi41IDIuNSAwIDAxNSAweiIvPjwvc3ZnPg=="); }
 .icon-phone { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNDQxNTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjY1Ij48cGF0aCBkPSJNMyA1YTIgMiAwIDAxMi0yaDNsMiA1LTIuMiAyLjJhMTQgMTQgMCAwMDYgNkwxNiAxNGw1IDJ2M2EyIDIgMCAwMS0yIDJDMTEgMjEgMyAxMyAzIDV6Ii8+PC9zdmc+"); }
 
@@ -237,32 +261,58 @@ page {
   position: sticky;
   z-index: 25;
   width: 100%;
-  background: rgba(246,247,248,.96);
+  background: rgba(246,243,234,.98);
   backdrop-filter: blur(14rpx);
   padding: 12rpx 24rpx;
   box-sizing: border-box;
-  border-bottom: 1rpx solid #E7EBEE;
+  border-bottom: 1rpx solid #DDDCD1;
 }
 
-.tab-grid { display: flex; gap: 6rpx; }
+.tab-grid { display: flex; }
 .tab-cell {
   flex: 1;
   min-width: 0;
-  min-height: 88rpx;
-  border-radius: 20rpx;
+  min-height: 100rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6rpx;
+  gap: 7rpx;
   font-variant-numeric: tabular-nums;
-  color: #263E51;
-  transition: background-color .2s ease, color .2s ease;
+  color: #26453F;
 }
-.tab-cell-active { background: #193248; color: #fff; }
-.tab-cell-top { font-size: 25rpx; font-weight: 600; line-height: 1.15; }
-.tab-cell-sub { font-size: 20rpx; color: #647383; line-height: 1.1; }
-.tab-cell-active .tab-cell-sub { color: #F3D5AC; }
+.tab-cell-top { font-size: 25rpx; font-weight: 650; line-height: 1.15; }
+.tab-cell-sub { font-size: 21rpx; color: #556660; line-height: 1.12; }
+.rail { width: 100%; height: 20rpx; position: relative; display: flex; justify-content: center; align-items: center; }
+.rail::before {
+  content: "";
+  position: absolute;
+  left: -1rpx;
+  right: -1rpx;
+  top: 8rpx;
+  height: 4rpx;
+  background: #246355;
+}
+.tab-cell:first-child .rail::before { left: 50%; }
+.tab-cell:last-child .rail::before { right: 50%; }
+.rail-stop {
+  position: relative;
+  width: 16rpx;
+  height: 16rpx;
+  background: #FFFEF9;
+  border-radius: 50%;
+  border: 4rpx solid #155747;
+  box-sizing: border-box;
+}
+.tab-cell-active, .tab-cell-active .tab-cell-sub { color: #AF2E23; font-weight: 700; }
+.tab-cell-active .rail-stop {
+  width: 22rpx;
+  height: 22rpx;
+  border-width: 6rpx;
+  border-color: #C3382A;
+  box-shadow: 0 0 0 4rpx #F6F3EA;
+}
+.tab-cell:active { opacity: .65; }
 
 /* ── 主体容器 ── */
 .body {
@@ -272,11 +322,12 @@ page {
 
 /* ── 登机牌风格核心信息卡 ── */
 .boarding-card {
-  background: #FFFFFF;
-  border-radius: 26rpx;
+  border-top: 7rpx solid #105347;
+  background: #FFFEF9;
+  border-radius: 18rpx;
   padding: 26rpx;
   margin-bottom: 22rpx;
-  box-shadow: 0 6rpx 22rpx rgba(28,52,71,.045);
+  box-shadow: 0 6rpx 22rpx rgba(40,58,44,.045);
   overflow: hidden;
 }
 
@@ -299,14 +350,14 @@ page {
 .airport-code {
   font-size: 42rpx;
   font-weight: 800;
-  color: #193248;
+  color: #103F39;
   letter-spacing: 2rpx;
   line-height: 1.1;
 }
 
 .airport-sub {
   font-size: 21rpx;
-  color: #687788;
+  color: #5F6C67;
   margin-top: 6rpx;
 }
 
@@ -319,9 +370,11 @@ page {
 }
 
 .flight-code {
+  font-family: "Menlo", monospace;
+  letter-spacing: 1rpx;
   font-size: 22rpx;
   font-weight: 700;
-  color: #996132;
+  color: #AE3426;
   margin-bottom: 6rpx;
 }
 
@@ -336,7 +389,7 @@ page {
   width: 10rpx;
   height: 10rpx;
   border-radius: 50%;
-  background: #193248;
+  background: #103F39;
 }
 
 .flight-dash {
@@ -346,12 +399,12 @@ page {
 
 .flight-plane {
   font-size: 24rpx;
-  color: #193248;
+  color: #103F39;
 }
 
 .flight-dates {
   font-size: 20rpx;
-  color: #687788;
+  color: #5F6C67;
   margin-top: 6rpx;
   text-align: center;
 }
@@ -373,7 +426,7 @@ page {
   width: 24rpx;
   height: 24rpx;
   border-radius: 50%;
-  background: #F6F7F8;
+  background: #F6F3EA;
   flex-shrink: 0;
 }
 
@@ -404,12 +457,12 @@ page {
 .boarding-val {
   font-size: 28rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .boarding-addr {
   font-size: 22rpx;
-  color: #6B7280;
+  color: #606961;
 }
 
 .hotel-btns {
@@ -423,7 +476,7 @@ page {
   width: 66rpx;
   height: 66rpx;
   border-radius: 16rpx;
-  background: #EFF3F5;
+  background: #EAF0E9;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -439,7 +492,7 @@ page {
   height: 66rpx;
   padding: 0 22rpx;
   border-radius: 16rpx;
-  background: #193248;
+  background: #103F39;
   color: #FFFFFF;
   font-size: 23rpx;
   font-weight: 700;
@@ -476,10 +529,10 @@ page {
 /* ── 酒店出门方向罗盘卡 ── */
 .compass-card {
   background: #FFFFFF;
-  border-radius: 26rpx;
+  border-radius: 18rpx;
   padding: 24rpx;
   margin-bottom: 26rpx;
-  box-shadow: 0 6rpx 22rpx rgba(28,52,71,.045);
+  box-shadow: 0 6rpx 22rpx rgba(40,58,44,.045);
 }
 
 .compass-head {
@@ -489,7 +542,7 @@ page {
 .compass-title {
   font-size: 28rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .compass-row {
@@ -499,7 +552,7 @@ page {
   gap: 14rpx;
   padding: 16rpx 18rpx;
   border-radius: 16rpx;
-  background: #F6F8FA;
+  background: #F5F4ED;
   margin-bottom: 12rpx;
 }
 
@@ -527,19 +580,19 @@ page {
   font-weight: 700;
   padding: 4rpx 12rpx;
   border-radius: 8rpx;
-  background: #193248;
+  background: #103F39;
   color: #F3D5AC;
 }
 
 .compass-target {
   font-size: 25rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .compass-detail {
   font-size: 22rpx;
-  color: #506070;
+  color: #4E625A;
   line-height: 1.5;
 }
 
@@ -555,12 +608,12 @@ page {
 .section-title {
   font-size: 32rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .section-hint {
   font-size: 22rpx;
-  color: #697786;
+  color: #596860;
 }
 
 /* ── 总览图文每日大卡（带真实缩略图 + 亮点标签，无焦虑 0/6 空条） ── */
@@ -569,15 +622,15 @@ page {
   align-items: center;
   gap: 20rpx;
   background: #FFFFFF;
-  border-radius: 24rpx;
+  border-radius: 16rpx;
   padding: 18rpx 20rpx 18rpx 18rpx;
   margin-bottom: 18rpx;
-  box-shadow: 0 6rpx 22rpx rgba(28,52,71,.045);
+  box-shadow: 0 6rpx 22rpx rgba(40,58,44,.045);
   border: 2rpx solid transparent;
 }
 
 .day-media-live {
-  border-color: #996132;
+  border-color: #AE3426;
   background: #FFFDF9;
 }
 
@@ -592,7 +645,7 @@ page {
   border-radius: 18rpx;
   overflow: hidden;
   flex-shrink: 0;
-  background: #193248;
+  background: #103F39;
 }
 
 .day-thumb {
@@ -607,7 +660,7 @@ page {
   left: 10rpx;
   padding: 2rpx 12rpx;
   border-radius: 8rpx;
-  background: rgba(20, 33, 61, 0.86);
+  background: rgba(7, 56, 48, 0.92);
   color: #F3D5AC;
   font-size: 20rpx;
   font-weight: 700;
@@ -630,7 +683,7 @@ page {
 .day-media-date {
   font-size: 22rpx;
   font-weight: 600;
-  color: #996132;
+  color: #AE3426;
 }
 
 .day-done-pill {
@@ -645,7 +698,7 @@ page {
 .day-media-title {
   font-size: 29rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -675,7 +728,7 @@ page {
   justify-content: space-between;
   background: #F6F0E8;
   border: 2rpx solid #EDE2D3;
-  border-radius: 24rpx;
+  border-radius: 16rpx;
   padding: 24rpx 26rpx;
   margin-top: 8rpx;
 }
@@ -712,10 +765,10 @@ page {
 /* ── 每日详情头图 & 当日出门锦囊 ── */
 .photo-card {
   background: #FFFFFF;
-  border-radius: 26rpx;
+  border-radius: 18rpx;
   overflow: hidden;
   margin-bottom: 22rpx;
-  box-shadow: 0 6rpx 22rpx rgba(28,52,71,.045);
+  box-shadow: 0 6rpx 22rpx rgba(40,58,44,.045);
 }
 
 .morning-brief {
@@ -730,13 +783,13 @@ page {
   width: 4rpx;
   align-self: stretch;
   border-radius: 4rpx;
-  background: #C49964;
+  background: #BF3529;
 }
 
 .morning-brief-text {
   flex: 1;
   font-size: 24rpx;
-  color: #475D70;
+  color: #415F55;
   line-height: 1.65;
   font-weight: 500;
 }
@@ -750,7 +803,7 @@ page {
 
 .day-progress-label {
   font-size: 22rpx;
-  color: #687788;
+  color: #5F6C67;
 }
 
 .day-progress-num {
@@ -773,10 +826,10 @@ page {
 .memo-card,
 .switcher-card {
   background: #FFFFFF;
-  border-radius: 24rpx;
+  border-radius: 16rpx;
   padding: 24rpx;
   margin-bottom: 22rpx;
-  box-shadow: 0 6rpx 22rpx rgba(28,52,71,.045);
+  box-shadow: 0 6rpx 22rpx rgba(40,58,44,.045);
 }
 
 .memo-head {
@@ -797,7 +850,7 @@ page {
 .switcher-title {
   font-size: 26rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .switcher-title {
@@ -809,10 +862,10 @@ page {
   height: 76rpx;
   padding: 0 22rpx;
   border-radius: 16rpx;
-  background: #F5F7F8;
-  border: 2rpx solid #E5EAED;
+  background: #F2F1E9;
+  border: 2rpx solid #E2E3D8;
   font-size: 25rpx;
-  color: #193248;
+  color: #103F39;
   box-sizing: border-box;
 }
 
@@ -840,7 +893,7 @@ page {
 
 .d5-quick-sub {
   font-size: 22rpx;
-  color: #6B7280;
+  color: #606961;
 }
 
 .d5-park-banner {
@@ -862,8 +915,8 @@ page {
   flex: 1;
   padding: 18rpx 14rpx;
   border-radius: 18rpx;
-  background: #F5F7F8;
-  border: 2rpx solid #E5EAED;
+  background: #F2F1E9;
+  border: 2rpx solid #E2E3D8;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -871,19 +924,19 @@ page {
 }
 
 .segment-btn-active {
-  background: #193248;
-  border-color: #193248;
+  background: #103F39;
+  border-color: #103F39;
 }
 
 .segment-main {
   font-size: 25rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .segment-sub {
   font-size: 21rpx;
-  color: #687788;
+  color: #5F6C67;
 }
 
 .segment-btn-active .segment-main {
@@ -897,18 +950,18 @@ page {
 /* ── 结构化时间轴 ── */
 .timeline-card {
   background: #FFFFFF;
-  border-radius: 26rpx;
+  border-radius: 18rpx;
   padding: 20rpx 24rpx 12rpx;
   margin-bottom: 22rpx;
-  box-shadow: 0 6rpx 22rpx rgba(28,52,71,.045);
+  box-shadow: 0 6rpx 22rpx rgba(40,58,44,.045);
 }
 
 .timeline-hint-bar {
   font-size: 21rpx;
-  color: #697786;
+  color: #596860;
   padding-bottom: 18rpx;
   margin-bottom: 20rpx;
-  border-bottom: 2rpx solid #F6F7F8;
+  border-bottom: 2rpx solid #F6F3EA;
 }
 
 .tl-item {
@@ -923,7 +976,7 @@ page {
 }
 
 .tl-axis {
-  width: 40rpx;
+  width: 46rpx;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -932,10 +985,10 @@ page {
 }
 
 .tl-check {
-  width: 38rpx;
-  height: 38rpx;
+  width: 46rpx;
+  height: 46rpx;
   border-radius: 50%;
-  border: 3rpx solid #996132;
+  border: 3rpx solid #AE3426;
   background: #FBF7F1;
   display: flex;
   align-items: center;
@@ -956,10 +1009,10 @@ page {
 }
 
 .tl-line {
-  width: 2rpx;
+  width: 4rpx;
   flex: 1;
-  background: #DCE4E8;
-  margin-top: 8rpx;
+  background: #B8D0C4;
+  margin-bottom: -34rpx;
 }
 
 .tl-content {
@@ -986,7 +1039,7 @@ page {
 .tl-time {
   font-size: 28rpx;
   font-weight: 650;
-  color: #193248;
+  color: #103F39;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1007,14 +1060,14 @@ page {
   flex-shrink: 0;
   padding: 8rpx 18rpx;
   border-radius: 999rpx;
-  background: #EFF3F5;
-  color: #193248;
+  background: #EAF0E9;
+  color: #103F39;
   font-size: 21rpx;
   font-weight: 700;
 }
 
 .nav-pill-dark {
-  background: #193248;
+  background: #103F39;
   color: #FFFFFF;
 }
 
@@ -1025,7 +1078,7 @@ page {
 .tl-title {
   font-size: 29rpx;
   font-weight: 700;
-  color: #1A2433;
+  color: #182F2B;
   margin-bottom: 10rpx;
   line-height: 1.4;
 }
@@ -1044,15 +1097,15 @@ page {
 
 .tl-chip {
   font-size: 22rpx;
-  color: #486074;
-  background: #F1F5F7;
+  color: #415F55;
+  background: #EFF2EC;
   padding: 5rpx 14rpx;
   border-radius: 10rpx;
 }
 
 .tl-desc {
   font-size: 24rpx;
-  color: #506070;
+  color: #4E625A;
   line-height: 1.6;
 }
 
@@ -1064,8 +1117,8 @@ page {
   margin-top: 14rpx;
   border-radius: 18rpx;
   overflow: hidden;
-  background: #F6F8FA;
-  border: 2rpx solid #E7ECEF;
+  background: #F5F4ED;
+  border: 2rpx solid #E5EAE1;
 }
 
 .tl-inline-photo {
@@ -1078,17 +1131,17 @@ page {
   display: block;
   padding: 10rpx 16rpx;
   font-size: 21rpx;
-  color: #687788;
+  color: #5F6C67;
 }
 
 /* ── Day 2 跨年烟花机位选择器 ── */
 .extra-card,
 .panel-card {
   background: #FFFFFF;
-  border-radius: 26rpx;
+  border-radius: 18rpx;
   padding: 26rpx;
   margin-bottom: 22rpx;
-  box-shadow: 0 6rpx 22rpx rgba(28,52,71,.045);
+  box-shadow: 0 6rpx 22rpx rgba(40,58,44,.045);
 }
 
 .panel-head {
@@ -1101,12 +1154,12 @@ page {
 .panel-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .panel-meta {
   font-size: 22rpx;
-  color: #996132;
+  color: #AE3426;
   font-weight: 600;
 }
 
@@ -1123,19 +1176,19 @@ page {
   justify-content: space-between;
   padding: 18rpx 22rpx;
   border-radius: 18rpx;
-  background: #F5F7F8;
-  border: 2rpx solid #E5EAED;
+  background: #F2F1E9;
+  border: 2rpx solid #E2E3D8;
 }
 
 .nye-pill-active {
-  background: #193248;
-  border-color: #193248;
+  background: #103F39;
+  border-color: #103F39;
 }
 
 .nye-pill-name {
   font-size: 26rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .nye-pill-badge {
@@ -1152,15 +1205,15 @@ page {
 }
 
 .nye-pill-active .nye-pill-badge {
-  background: #996132;
+  background: #AE3426;
   color: #FFFFFF;
 }
 
 .nye-detail-box {
   padding: 22rpx;
   border-radius: 20rpx;
-  background: #F6F8FA;
-  border: 2rpx solid #E7ECEF;
+  background: #F5F4ED;
+  border: 2rpx solid #E5EAE1;
 }
 
 .nye-detail-top {
@@ -1174,7 +1227,7 @@ page {
 .nye-detail-title {
   font-size: 28rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .nye-meta-line {
@@ -1185,11 +1238,11 @@ page {
 
 .nye-k {
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .nye-v {
-  color: #506070;
+  color: #4E625A;
 }
 
 .nye-walk-box {
@@ -1253,19 +1306,19 @@ page {
   height: 84rpx;
   border-radius: 20rpx;
   background: #FFFFFF;
-  color: #193248;
+  color: #103F39;
   font-size: 27rpx;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid #E0E6E9;
+  border: 2rpx solid #DEDCD0;
 }
 
 .day-nav-btn-primary {
-  background: #193248;
+  background: #103F39;
   color: #FFFFFF;
-  border-color: #193248;
+  border-color: #103F39;
 }
 
 .day-nav-btn-disabled {
@@ -1295,7 +1348,7 @@ page {
 .extra-name {
   font-size: 26rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .extra-badge {
@@ -1310,7 +1363,7 @@ page {
 
 .extra-detail {
   font-size: 24rpx;
-  color: #506070;
+  color: #4E625A;
   line-height: 1.55;
 }
 
@@ -1318,7 +1371,7 @@ page {
   display: block;
   margin-top: 14rpx;
   font-size: 22rpx;
-  color: #687788;
+  color: #5F6C67;
 }
 
 .check-row {
@@ -1326,7 +1379,7 @@ page {
   align-items: flex-start;
   gap: 18rpx;
   padding: 16rpx 0;
-  border-bottom: 2rpx solid #EFF3F5;
+  border-bottom: 2rpx solid #EAF0E9;
 }
 
 .check-row:last-child {
@@ -1360,7 +1413,7 @@ page {
 .check-text {
   flex: 1;
   font-size: 26rpx;
-  color: #1A2433;
+  color: #182F2B;
   line-height: 1.5;
 }
 
@@ -1392,7 +1445,7 @@ page {
   display: block;
   font-size: 25rpx;
   font-weight: 700;
-  color: #996132;
+  color: #AE3426;
   margin-bottom: 12rpx;
 }
 
@@ -1403,7 +1456,7 @@ page {
   gap: 14rpx;
   padding: 16rpx 18rpx;
   border-radius: 16rpx;
-  background: #F6F8FA;
+  background: #F5F4ED;
   margin-bottom: 12rpx;
 }
 
@@ -1429,7 +1482,7 @@ page {
 .food-item-name {
   font-size: 26rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .food-badge {
@@ -1443,12 +1496,12 @@ page {
 
 .food-item-note {
   font-size: 23rpx;
-  color: #6B7280;
+  color: #606961;
 }
 
 .quick-tip-row {
   padding: 16rpx 0;
-  border-bottom: 2rpx solid #EFF3F5;
+  border-bottom: 2rpx solid #EAF0E9;
   display: flex;
   flex-direction: column;
   gap: 6rpx;
@@ -1461,12 +1514,12 @@ page {
 .quick-tip-k {
   font-size: 25rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
 }
 
 .quick-tip-v {
   font-size: 24rpx;
-  color: #506070;
+  color: #4E625A;
   line-height: 1.55;
 }
 
@@ -1476,7 +1529,7 @@ page {
   justify-content: space-between;
   gap: 16rpx;
   padding: 16rpx 0;
-  border-bottom: 2rpx solid #EFF3F5;
+  border-bottom: 2rpx solid #EAF0E9;
 }
 
 .budget-row:last-child {
@@ -1492,7 +1545,7 @@ page {
 .budget-amount {
   font-size: 25rpx;
   font-weight: 700;
-  color: #193248;
+  color: #103F39;
   flex-shrink: 0;
 }
 
@@ -1513,8 +1566,8 @@ button.footer-share-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 24rpx;
-  background: #193248;
+  border-radius: 16rpx;
+  background: #103F39;
   color: #FFFFFF;
   font-size: 28rpx;
   font-weight: 700;
@@ -1538,7 +1591,7 @@ button.footer-share-btn::after {
   right: 0;
   bottom: 0;
   z-index: 60;
-  background: rgba(12, 20, 38, 0.58);
+  background: rgba(10, 30, 25, 0.56);
   display: flex;
   align-items: flex-end;
 }
@@ -1563,7 +1616,7 @@ button.footer-share-btn::after {
   display: block;
   font-size: 25rpx;
   font-weight: 700;
-  color: #687788;
+  color: #5F6C67;
   margin-bottom: 18rpx;
 }
 
@@ -1571,75 +1624,80 @@ button.footer-share-btn::after {
   margin-bottom: 0;
 }
 
-.taxi-tabs {
-  display: flex;
-  gap: 10rpx;
-  margin-bottom: 18rpx;
+/* 的士目的地牌。中英文地址完整保留，长地址允许换行。 */
+.taxi-sheet {
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #F8F5EC;
+  border-radius: 28rpx 28rpx 0 0;
 }
-
+.taxi-head { display: flex; align-items: center; gap: 14rpx; margin-bottom: 22rpx; }
+.taxi-car { width: 104rpx; height: 62rpx; }
+.taxi-title { font-size: 40rpx; letter-spacing: 3rpx; color: #152E29; }
+.taxi-latin { font-size: 24rpx; font-weight: 700; letter-spacing: 5rpx; color: #B42D24; }
+.taxi-hint { font-size: 23rpx; color: #58675F; }
+.taxi-close {
+  margin-left: auto;
+  width: 68rpx;
+  text-align: center;
+  font-size: 46rpx;
+  line-height: 68rpx;
+  color: #354B44;
+}
+.taxi-tabs { display: flex; gap: 10rpx; margin-bottom: 20rpx; }
 .taxi-tab {
   flex: 1;
-  padding: 14rpx 6rpx;
-  border-radius: 14rpx;
-  background: #EFF3F5;
-  color: #506070;
-  font-size: 22rpx;
-  font-weight: 700;
-  text-align: center;
-}
-
-.taxi-tab-active {
-  background: #996132;
-  color: #FFFFFF;
-}
-
-.taxi-sign {
-  padding: 34rpx 26rpx;
-  border-radius: 24rpx;
-  background: #193248;
-  color: #FFFFFF;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  margin-bottom: 18rpx;
-}
-
-.taxi-cn-big {
-  font-size: 44rpx;
-  font-weight: 800;
-  letter-spacing: 2rpx;
-  color: #FCD34D;
-  margin-bottom: 14rpx;
-  line-height: 1.25;
-}
-
-.taxi-cn-addr {
-  font-size: 30rpx;
-  font-weight: 700;
-  color: #FFFFFF;
-  line-height: 1.4;
-}
-
-.taxi-divider {
-  width: 120rpx;
-  height: 2rpx;
-  background: rgba(255, 255, 255, 0.25);
-  margin: 20rpx 0;
-}
-
-.taxi-en {
-  font-size: 22rpx;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.taxi-note {
-  display: block;
+  padding: 18rpx 0;
+  border-radius: 10rpx;
+  background: #EAE7DC;
+  color: #42554F;
   font-size: 23rpx;
-  color: #687788;
-  line-height: 1.55;
-  margin-bottom: 24rpx;
+  font-weight: 600;
+  text-align: center;
 }
+.taxi-tab-active { background: #BC3327; color: #FFFFFF; }
+.taxi-sign {
+  padding: 9rpx;
+  border-radius: 19rpx;
+  background: #104C40;
+  color: #FFFEF5;
+}
+.taxi-plate {
+  padding: 26rpx 30rpx 28rpx;
+  border: 3rpx solid #F5F1DB;
+  border-radius: 12rpx;
+}
+.taxi-plate-head { display: flex; align-items: center; gap: 20rpx; color: #FFE0A4; font-size: 26rpx; font-weight: 600; }
+.plate-rule { flex: 1; height: 3rpx; background: #FFE0A4; }
+.plate-arrow {
+  width: 14rpx;
+  height: 14rpx;
+  border-top: 4rpx solid #FFE0A4;
+  border-right: 4rpx solid #FFE0A4;
+  transform: rotate(45deg);
+  margin-left: -38rpx;
+  margin-right: 4rpx;
+}
+.taxi-cn-big {
+  display: block;
+  font-size: 45rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  margin: 24rpx 0 12rpx;
+  line-height: 1.3;
+}
+.taxi-cn-addr { display: block; font-size: 32rpx; font-weight: 600; line-height: 1.5; }
+.taxi-en {
+  display: block;
+  font-size: 26rpx;
+  line-height: 1.4;
+  color: #F9F4E1;
+  border-top: 1rpx solid rgba(255,245,210,.38);
+  margin-top: 22rpx;
+  padding-top: 20rpx;
+}
+.taxi-note { display: block; font-size: 24rpx; color: #57645D; line-height: 1.55; padding: 20rpx 4rpx 26rpx; }
+.taxi-close:active, .taxi-tab:active, .modal-btn:active { opacity: .65; }
 
 .modal-actions {
   display: flex;
@@ -1658,12 +1716,12 @@ button.footer-share-btn::after {
 }
 
 .modal-btn-ghost {
-  background: #EFF3F5;
-  color: #193248;
+  background: #EAF0E9;
+  color: #103F39;
 }
 
 .modal-btn-primary {
-  background: #193248;
+  background: #103F39;
   color: #FFFFFF;
 }
 
@@ -1691,8 +1749,8 @@ button.footer-share-btn::after {
 }
 
 .calc-box {
-  background: #F6F8FA;
-  border: 2rpx solid #E5EAED;
+  background: #F5F4ED;
+  border: 2rpx solid #E2E3D8;
   border-radius: 22rpx;
   padding: 24rpx;
   margin-bottom: 18rpx;
@@ -1703,20 +1761,20 @@ button.footer-share-btn::after {
   align-items: center;
   gap: 16rpx;
   padding-bottom: 18rpx;
-  border-bottom: 2rpx solid #E5EAED;
+  border-bottom: 2rpx solid #E2E3D8;
 }
 
 .calc-unit {
   font-size: 30rpx;
   font-weight: 800;
-  color: #193248;
+  color: #103F39;
 }
 
 .calc-input {
   flex: 1;
   font-size: 44rpx;
   font-weight: 800;
-  color: #193248;
+  color: #103F39;
   height: 64rpx;
 }
 
@@ -1729,19 +1787,19 @@ button.footer-share-btn::after {
 
 .calc-result-label {
   font-size: 24rpx;
-  color: #687788;
+  color: #5F6C67;
 }
 
 .calc-result-num {
   font-size: 46rpx;
   font-weight: 800;
-  color: #996132;
+  color: #AE3426;
 }
 
 .calc-ref-title {
   display: block;
   font-size: 22rpx;
-  color: #697786;
+  color: #596860;
   margin-bottom: 12rpx;
 }
 
@@ -1754,14 +1812,14 @@ button.footer-share-btn::after {
 .calc-chip {
   padding: 10rpx 18rpx;
   border-radius: 999rpx;
-  background: #EFF3F5;
-  color: #193248;
+  background: #EAF0E9;
+  color: #103F39;
   font-size: 22rpx;
   font-weight: 600;
 }
 
 .calc-chip:active {
-  background: #996132;
+  background: #AE3426;
   color: #FFFFFF;
 }
 
@@ -1826,12 +1884,12 @@ button.footer-share-btn::after {
 .pair-bar {
   padding: 8rpx 34rpx 0;
   justify-content: space-between;
-  color: #214c52;
+  color: #174D43;
   font-size: 25rpx;
 }
 .pair-info { gap: 12rpx; min-height: 66rpx; font-weight: 600; }
 .pair-arrow { font-size: 34rpx; }
-.pair-tip { color: #526474; padding: 14rpx 0; font-size: 24rpx; }
+.pair-tip { color: #52635C; padding: 14rpx 0; font-size: 24rpx; }
 .pair-dot { width: 14rpx; height: 14rpx; border-radius: 50%; background: #c88045; }
 .pair-dot-on { background: #27836d; }
 button.invite {
@@ -1839,22 +1897,22 @@ button.invite {
   width: auto !important;
   min-height: 0 !important;
   padding: 12rpx 24rpx !important;
-  border-radius: 32rpx;
+  border-radius: 12rpx;
   color: white;
   font-size: 24rpx;
   line-height: 1.5;
-  background: #193248;
+  background: #103F39;
 }
 .focus-card {
-  background: linear-gradient(110deg, #162E43, #284E60);
+  background: #104C40;
   padding: 30rpx 32rpx;
-  border-radius: 26rpx;
+  border-radius: 18rpx;
   color: #fff;
 }
 .focus-label { font-size: 25rpx; color: #fbd39c; justify-content: space-between; }
 .focus-time { font-size: 38rpx; font-weight: 600; font-variant-numeric: tabular-nums; }
 .focus-title { display: block; padding: 16rpx 0 6rpx; font-weight: 650; font-size: 34rpx; }
-.focus-current { display: block; color: #c5dade; font-size: 23rpx; padding-top: 8rpx; }
+.focus-current { display: block; color: #D2E4D9; font-size: 23rpx; padding-top: 8rpx; }
 .focus-actions { padding-top: 24rpx; gap: 18rpx; }
 .focus-action {
   padding: 16rpx 30rpx;
@@ -1863,18 +1921,18 @@ button.invite {
   border-radius: 13rpx;
   font-weight: 600;
 }
-.focus-main { color: #14253b; background: #fae2ba; }
-.mode-switch { margin: 22rpx 0; padding: 7rpx; background: #E7ECEF; border-radius: 18rpx; }
-.mode-choice { flex: 1; padding: 17rpx 0; font-size: 27rpx; text-align: center; color: #526474; }
-.mode-active { color: #162c42; background: white; font-weight: 650; border-radius: 14rpx; }
-.route-card { background: white; border-radius: 24rpx; overflow: hidden; margin-bottom: 24rpx; }
+.focus-main { color: #103F39; background: #fae2ba; }
+.mode-switch { margin: 22rpx 0; padding: 7rpx; background: #E5EAE1; border-radius: 18rpx; }
+.mode-choice { flex: 1; padding: 17rpx 0; font-size: 27rpx; text-align: center; color: #52635C; }
+.mode-active { color: #103F39; background: white; font-weight: 650; border-radius: 14rpx; }
+.route-card { background: white; border-radius: 16rpx; overflow: hidden; margin-bottom: 24rpx; }
 .route-head { justify-content: space-between; padding: 22rpx 26rpx; font-size: 29rpx; font-weight: 600; }
-.city-toggle { font-size: 26rpx; color: #97502b; padding: 10rpx; }
+.city-toggle { font-size: 26rpx; color: #AC3427; padding: 10rpx; }
 .route-map { width: 100%; height: 550rpx; background: #e4ece9; }
 .route-note { display: block; padding: 20rpx 24rpx; font-size: 23rpx; color: #66625b; line-height: 1.6; }
 .route-stop { gap: 14rpx; margin: 0 24rpx; padding: 24rpx 0; border-top: 1rpx solid #eee9df; font-size: 27rpx; }
-.stop-number { border-radius: 50%; width: 42rpx; line-height: 42rpx; text-align: center; background: #173c4a; color: white; font-size: 24rpx; }
-.stop-clock { color: #9d4c29; font-size: 26rpx; font-variant-numeric: tabular-nums; }
+.stop-number { border-radius: 50%; width: 42rpx; line-height: 42rpx; text-align: center; background: #104C40; color: white; font-size: 24rpx; }
+.stop-clock { color: #AC3427; font-size: 26rpx; font-variant-numeric: tabular-nums; }
 .stop-place { flex: 1; }
 .route-stop:active, .focus-action:active, .pair-info:active { opacity: .7; }
 
@@ -1888,11 +1946,11 @@ button.invite {
   flex-direction: column;
   height: 100%;
   box-sizing: border-box;
-  border-radius: 26rpx;
+  border-radius: 18rpx;
   overflow: hidden;
   background: #fff;
-  color: #14213d;
-  box-shadow: 0 6rpx 22rpx rgba(28,52,71,.045);
+  color: #103F39;
+  box-shadow: 0 6rpx 22rpx rgba(40,58,44,.045);
 }
 .atlas-full {
   position: fixed;
@@ -1914,16 +1972,22 @@ button.invite {
   flex-shrink: 0;
   padding: 0 16rpx 0 28rpx;
 }
-.atlas-title { font-size: 31rpx; font-weight: 650; }
+.atlas-title {
+  font-size: 33rpx;
+  line-height: 1.1;
+  letter-spacing: 2rpx;
+  border-left: 7rpx solid #BF3529;
+  padding-left: 16rpx;
+}
 .atlas-count {
   flex: 1;
   padding-left: 16rpx;
   font-size: 23rpx;
-  color: #627384;
+  color: #54665C;
   font-variant-numeric: tabular-nums;
 }
-.atlas-action { font-size: 25rpx; color: #526474; padding: 18rpx 14rpx; }
-.atlas-size { color: #a7491b; font-weight: 600; }
+.atlas-action { font-size: 25rpx; color: #52635C; padding: 18rpx 14rpx; }
+.atlas-size { color: #B23123; font-weight: 600; }
 .atlas-pressed { opacity: .62; }
 .atlas-viewport {
   flex: 1;
@@ -1937,7 +2001,7 @@ button.invite {
 .atlas-detail { flex: 1; min-width: 0; height: 100%; gap: 18rpx; }
 .atlas-thumb { width: 94rpx; height: 94rpx; flex-shrink: 0; border-radius: 16rpx; }
 .atlas-copy { flex: 1; min-width: 0; }
-.atlas-time { display: block; color: #627384; font-size: 23rpx; font-variant-numeric: tabular-nums; }
+.atlas-time { display: block; color: #54665C; font-size: 23rpx; font-variant-numeric: tabular-nums; }
 .atlas-line { gap: 12rpx; padding-top: 6rpx; }
 .atlas-name {
   min-width: 0;
@@ -1953,7 +2017,7 @@ button.invite {
   padding: 16rpx 24rpx;
   font-size: 26rpx;
   font-weight: 600;
-  border-radius: 16rpx;
-  background: #173c4a;
+  border-radius: 10rpx;
+  background: #104C40;
   color: #fff;
 }
