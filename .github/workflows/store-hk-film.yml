@@ -1,0 +1,64 @@
+name: Store approved 720p travel guide
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/store-hk-film.yml']
+permissions:
+  contents: read
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify the approved film
+        run: |
+          bash tools/hk-film/build.sh
+          node --test tests/hk-film.test.js
+          cat miniprogram/pkg-hk-hd{1,2,3,4,5}/part.mp4 > "$RUNNER_TEMP/guide.mp4"
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP" @cloudbase/node-sdk@4.2.2
+      - name: Store this film only and check the cloud copy
+        env:
+          TCB_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
+        run: |
+          cd "$RUNNER_TEMP"
+          node <<'NODE'
+          const sdk = require('@cloudbase/node-sdk');
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          let stage = 'init';
+          const main = async () => {
+            const secretId = process.env.TCB_SECRET_ID;
+            const secretKey = process.env.TCB_SECRET_KEY;
+            if (!secretId || !secretKey) throw new Error('credentials');
+            const app = sdk.init({ env: 'cloud1-8gt2mwuq5b21c8ab', secretId, secretKey, timeout: 90000 });
+            const film = fs.readFileSync('guide.mp4');
+            const id = crypto.createHash('sha256').update(film).digest('hex').slice(0,16);
+            const cloudPath = 'hk-film/guide-' + id + '.mp4';
+            console.log('HD checksum and bytes', id, film.length);
+            console.log('Metadata API', typeof app.getUploadMetadata);
+            stage = 'upload';
+            const result = await app.uploadFile({ cloudPath, fileContent: fs.createReadStream('guide.mp4') });
+            if (!result.fileID || !result.fileID.endsWith('/' + cloudPath)) throw new Error('id');
+            stage = 'verify';
+            const copy = await app.downloadFile({ fileID: result.fileID });
+            if (!film.equals(copy.fileContent)) throw new Error('content');
+            console.log('Cloud copy verified byte for byte');
+            if (typeof app.getUploadMetadata === 'function') {
+              stage = 'metadata';
+              const metadata = await app.getUploadMetadata({ cloudPath });
+              console.log('File reference reproducible', metadata.data?.fileId === result.fileID);
+            }
+          };
+          main().catch(e => {
+            const code = String(e.code || e.statusCode || 'error');
+            console.error(stage, /^[A-Z0-9_.-]{1,48}$/i.test(code) ? code : 'failed');
+            process.exitCode = 1;
+          });
+          NODE
