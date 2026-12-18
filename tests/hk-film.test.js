@@ -16,42 +16,50 @@ test('五个日期从对应镜头开始，片头片尾不选中任何一天', ()
   assert.equal(chapterAt(36), -1);
 });
 
-const { assemble } = require('../miniprogram/pkg-hk-film/hd');
+const { loadFilm } = require('../miniprogram/pkg-hk-film/hd');
+const info = { id: '1234567890abcdef', bytes: 123, fileID: 'cloud://test/guide.mp4' };
 
-test('高清分段按源顺序合并，重复播放走缓存，截断时不覆盖成片', async () => {
+function mockDevice() {
   const files = new Map();
   const fs = {
-    statSync: path => ({ size: files.get(path).length }),
-    writeFileSync: (path, data) => files.set(path, data),
-    appendFileSync: (path, data) => files.set(path, files.get(path) + data),
-    unlinkSync: path => files.delete(path),
-    renameSync: (from, to) => {
-      files.set(to, files.get(from));
-      files.delete(from);
+    statSync: path => ({ size: files.get(path) }),
+    copyFileSync: (from, to) => files.set(to, files.get(from)),
+    readdirSync: () => [...files.keys()].filter(p => p.startsWith('/user/')).map(p => p.slice(6)),
+    unlinkSync: path => files.delete(path)
+  };
+  const api = {
+    env: { USER_DATA_PATH: '/user' },
+    getFileSystemManager: () => fs,
+    cloud: {
+      downloadFile: ({ fileID, success }) => {
+        assert.equal(fileID, info.fileID);
+        success({ tempFilePath: '/temp' });
+      }
     }
   };
-  const info = { id: 'new', bytes: 5 };
-  const loaders = ['a','b','c','d','e'].map(s => async () => () => s);
-  const path = await assemble(fs, '/tmp', info, loaders, () => {});
-  assert.equal(files.get(path), 'abcde');
-  assert.equal(await assemble(fs, '/tmp', info, [], () => {}), path);
-  await assert.rejects(assemble(fs, '/tmp', { ...info, id: 'next' }, loaders.slice(1), () => {}));
-  assert.deepEqual([...files.keys()], [path]);
+  return { api, fs, files };
+}
+
+test('首次下载后离线复用，旧版清理不影响其他文件', async () => {
+  const { api, files } = mockDevice();
+  files.set('/temp', 123);
+  files.set('/user/hk-trip-guide-v1.mp4', 10);
+  files.set('/user/other.mp4', 12);
+  const path = await loadFilm(api, info);
+  assert.equal(path, '/user/hk-trip-hd-1234567890abcdef.mp4');
+  assert.ok(!files.has('/user/hk-trip-guide-v1.mp4'));
+  assert.ok(files.has('/user/other.mp4'));
+  api.cloud = null;
+  assert.equal(await loadFilm(api, info), path);
 });
 
-test('构建后用小程序实际读取函数重组高清分包并验证摘要', {
-  skip: !require('../miniprogram/pkg-hk-film/manifest').bytes
-}, async () => {
-  const { createHash } = require('node:crypto');
-  const { readFileSync } = require('node:fs');
-  const manifest = require('../miniprogram/pkg-hk-film/manifest');
-  const fs = { readFileSync: name => readFileSync(__dirname + '/../miniprogram' + name) };
-  global.wx = { getFileSystemManager: () => fs };
-  try {
-    const bytes = Buffer.concat([1,2,3,4,5].map(i => require('../miniprogram/pkg-hk-hd' + i + '/part')()));
-    assert.equal(bytes.length, manifest.bytes);
-    assert.equal(createHash('sha256').update(bytes).digest('hex').slice(0, 16), manifest.id);
-  } finally {
-    delete global.wx;
-  }
+test('拒绝不完整下载，缓存写入失败仍能播放临时文件', async () => {
+  const { api, files, fs } = mockDevice();
+  files.set('/temp', 55);
+  await assert.rejects(loadFilm(api, info), /Incomplete/);
+  files.set('/temp', 123);
+  fs.copyFileSync = () => { throw new Error('no space'); };
+  assert.equal(await loadFilm(api, info), '/temp');
+  api.cloud.downloadFile = ({ fail }) => fail(new Error('offline'));
+  await assert.rejects(loadFilm(api, info), /offline/);
 });

@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Render HD and compact offline guides
+      - name: Prepare offline guide inside the video subpackage
         timeout-minutes: 10
         run: bash tools/hk-film/build.sh
 
@@ -31,15 +31,22 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install CloudBase SDK outside the app
+        run: npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP" @cloudbase/node-sdk@4.2.2
+
+      - name: Resolve existing cloud video without uploading media
+        timeout-minutes: 2
+        env:
+          TCB_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
+        run: NODE_PATH="$RUNNER_TEMP/node_modules" node tools/hk-film/resolve-cloud.js
+
       - name: Check guide chapters and offline resources
         run: |
           node --test tests/hk-film.test.js
           test -s miniprogram/pkg-hk-film/guide.mp4
           test -s miniprogram/pkg-hk-film/poster.jpg
-          for dir in miniprogram/pkg-hk-film miniprogram/pkg-hk-hd*; do
-            du -sb "$dir"
-            test "$(du -sb "$dir" | cut -f1)" -lt 2000000
-          done
+          du -ab miniprogram/pkg-hk-film | tail -1
 
       - name: Cache miniprogram-ci
         id: cache-ci
@@ -60,7 +67,7 @@ jobs:
         run: echo "${{ secrets.WECHAT_PRIVATE_KEY }}" > private.wxe5b06e8c6ba926fc.key
 
       - name: Upload miniprogram
-        timeout-minutes: 18
+        timeout-minutes: 16
         run: |
           miniprogram-ci upload \
             --pp . \

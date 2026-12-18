@@ -27,9 +27,9 @@ Page({
     const fallback = () => {
       if (current()) this.useCompact();
     };
-    this._timer = setTimeout(fallback, 12000);
-    prepareHD((done, total) => {
-      if (current()) this.setData({ progress: Math.round(done * 100 / total) });
+    this._timer = setTimeout(fallback, 30000);
+    prepareHD(progress => {
+      if (current()) this.setData({ progress });
     }).then(src => {
       if (!current()) return;
       clearTimeout(this._timer);
@@ -68,6 +68,10 @@ Page({
   onPlaybackError() {
     if (this._disposed) return;
     if (this.data.quality === '720P') {
+      const path = wx.env.USER_DATA_PATH + '/hk-trip-hd-' + manifest.id + '.mp4';
+      if (this.data.src === path) {
+        try { wx.getFileSystemManager().unlinkSync(path); } catch (error) { /* 已清理 */ }
+      }
       this.useCompact();
       return;
     }

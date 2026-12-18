@@ -28,12 +28,7 @@
         "pages/player/index",
         "pages/credits/index"
       ]
-    },
-    { "root": "pkg-hk-hd1", "pages": [] },
-    { "root": "pkg-hk-hd2", "pages": [] },
-    { "root": "pkg-hk-hd3", "pages": [] },
-    { "root": "pkg-hk-hd4", "pages": [] },
-    { "root": "pkg-hk-hd5", "pages": [] }
+    }
   ],
   "window": {
     "backgroundColor": "#F6F6F6",

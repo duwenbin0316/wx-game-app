@@ -37,6 +37,7 @@ page { background: #09121C; color: #E7ECF0; }
 .pressed { opacity: .62; }
 
 .cover { position: absolute; width: 100%; height: 100%; opacity: .72; }
-.loading { position: absolute; bottom: 13%; color: #fff; }
+.loading { position: absolute; bottom: 13%; color: #fff; text-align: center; }
 .footer { display: flex; align-items: center; justify-content: center; font-size: 22rpx; }
 .resolution, .switch { padding: 14rpx 14rpx 20rpx; color: #F3D5AC; }
+.compact { color: #F3D5AC; padding: 22rpx 32rpx; font-size: 24rpx; }

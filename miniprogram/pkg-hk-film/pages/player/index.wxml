@@ -11,7 +11,10 @@
     </view>
     <view wx:else class="notice">
       <image class="cover" src="/pkg-hk-film/poster.jpg" mode="aspectFit" />
-      <text class="loading">加载高清版　{{progress}}%</text>
+      <view class="loading">
+        <text>加载高清版{{progress ? '　' + progress + '%' : '…'}}</text>
+        <view class="compact" bindtap="useCompact" aria-role="button">先看流畅版</view>
+      </view>
     </view>
   </view>
   <view class="chapters">

@@ -77,12 +77,7 @@
     "ignore": [],
     "include": [
       { "type": "file", "value": "pkg-hk-film/guide.mp4" },
-      { "type": "file", "value": "pkg-hk-film/poster.jpg" },
-      { "type": "file", "value": "pkg-hk-hd1/part.mp4" },
-      { "type": "file", "value": "pkg-hk-hd2/part.mp4" },
-      { "type": "file", "value": "pkg-hk-hd3/part.mp4" },
-      { "type": "file", "value": "pkg-hk-hd4/part.mp4" },
-      { "type": "file", "value": "pkg-hk-hd5/part.mp4" }
+      { "type": "file", "value": "pkg-hk-film/poster.jpg" }
     ]
   },
   "editorSetting": {
