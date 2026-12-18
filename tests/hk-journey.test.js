@@ -23,6 +23,9 @@ test('UTC+8 日期、跨年、下一站和已打卡状态', () => {
 
   const fs = require('node:fs');
   const path = require('node:path');
+  const initialPhotos = plan.buildDays('peakFirst', 'harbour', {})
+    .map(d => plan.nextStop(d, at(0, '00:00', -1)).photo);
+  assert.equal(new Set(initialPhotos).size, 5);
   for (const mode of ['peakFirst', 'busFirst']) {
     for (const d of plan.buildDays(mode, 'harbour', {})) {
       for (let i = 0; i < d.items.length; i++) {
