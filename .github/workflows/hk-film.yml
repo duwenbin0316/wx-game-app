@@ -1,0 +1,57 @@
+name: Hong Kong film
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/hk-film.yml']
+permissions:
+  contents: read
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Install video tools
+        run: |
+          pip install --quiet imageio-ffmpeg numpy pillow
+          mkdir -p "$HOME/bin"
+          ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$HOME/bin/ffmpeg"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Licensed documentary footage from Wikimedia Commons
+        run: |
+          cat > sources.py <<'PY'
+          import os, hashlib, subprocess as sp, urllib.parse as up, concurrent.futures
+          # Smaty SHI, Bert Brothers, divlio (CC BY 3.0); HingWahStreet (CC BY 4.0); 鄒延 (CC0)
+          # https://creativecommons.org/licenses/by/3.0/  https://creativecommons.org/licenses/by/4.0/
+          sources = dict(
+            city="198_days_in_Hong_Kong_(香港延時攝影_Hong_Kong_Time_Lapse).webm",
+            ferry="航拍維港天星小輪2020.webm",
+            tram="Timelapse_on_a_double-decker_tram_in_Hong_Kong_Island,_February_2018.webm",
+            night="Hong_Kong_Island_Night_Cityscape_2020.webm",
+            bay="Causeway_Bay_Time-lapse_videos_(afternoon).ogv",
+            fire="2025_Hong_Kong_Chinese_New_Year_Fireworks_Display.webm"
+          )
+          def get(pair):
+            key,name=pair
+            md=hashlib.md5(name.encode()).hexdigest()
+            url=f'https://upload.wikimedia.org/wikipedia/commons/{md[0]}/{md[:2]}/'+up.quote(name,safe="(),")
+            print(key,url,flush=True)
+            args=['-r','0-44000000'] if key=='fire' else []
+            ret=sp.call(['curl','-fLsS','--max-time','110','--retry','1','--max-filesize','320000000','-A','HKTravelFilm/1.0 (https://github.com/duwenbin0316/wx-game-app)',*args,url,'-o',key+'.vid'])
+            if ret: print('Failed:',key,flush=True)
+          with concurrent.futures.ThreadPoolExecutor(3) as pool: list(pool.map(get,sources.items()))
+          PY
+          python sources.py
+      - name: Inspect source scenes
+        run: |
+          ffmpeg -version | head -1
+          sample() {
+            [ -s "$1.vid" ] || return 0
+            ffmpeg -v error -threads 4 -i "$1.vid" -an -vf "fps=1/$2,scale=160:90,tile=$3" -frames:v 1 -q:v 3 "$1.jpg" || return 0
+            base64 -w 3000 "$1.jpg" | sed "s|^|SHEET-$1 |"
+          }
+          sample city 3 8x13
+          sample tram 1 5x2
+          sample ferry 4 4x2
+          sample fire 3 4x3
+          sample night 6 3x3
+          sample bay 4 3x2
