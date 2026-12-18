@@ -1,0 +1,20 @@
+miniprogram/pkg-hk-trip/pages/index/index.wxml
+  h_232f42819e46fd 251-264,266-275
+miniprogram/pkg-hk-trip/pages/index/index.wxss
+  h_232f42819e46fd 1906-1910,1912-1913,1915,1917-1927,1929-1958,1960-1971,1975-1977,1979,1982-1987
+miniprogram/pkg-hk-trip/pages/index/plan.js
+  h_232f42819e46fd 71-106,110-112,124-129
+tests/hk-journey.test.js
+  h_232f42819e46fd 17,20-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f87778b301f268b75c3f2d16a6d98d81197e117",
+  "prompts": {},
+  "humans": {
+    "h_232f42819e46fd": {
+      "author": "杜文斌 <duwenbin@duwenbindeMacBook-Pro.local>"
+    }
+  }
+}
