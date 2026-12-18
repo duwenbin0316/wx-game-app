@@ -1,4 +1,4 @@
-name: Store approved 720p travel guide
+name: Verify and finish the approved CloudBase upload
 on:
   push:
     branches: [master]
@@ -8,7 +8,7 @@ permissions:
 jobs:
   store:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,7 +21,7 @@ jobs:
           bash tools/hk-film/build.sh
           node --test tests/hk-film.test.js
           cat miniprogram/pkg-hk-hd{1,2,3,4,5}/part.mp4 > "$RUNNER_TEMP/guide.mp4"
-          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP" @cloudbase/node-sdk@4.2.2
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP" @cloudbase/node-sdk@4.2.2 cos-nodejs-sdk-v5@2.15.4
       - name: Store this film only and check the cloud copy
         env:
           TCB_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
@@ -39,26 +39,57 @@ jobs:
             if (!secretId || !secretKey) throw new Error('credentials');
             const app = sdk.init({ env: 'cloud1-8gt2mwuq5b21c8ab', secretId, secretKey, timeout: 90000 });
             const film = fs.readFileSync('guide.mp4');
-            const id = crypto.createHash('sha256').update(film).digest('hex').slice(0,16);
+            const id = '01ef716f513e98ef';
             const cloudPath = 'hk-film/guide-' + id + '.mp4';
-            console.log('HD checksum and bytes', id, film.length);
-            console.log('Metadata API', typeof app.getUploadMetadata);
-            stage = 'upload';
-            const result = await app.uploadFile({ cloudPath, fileContent: fs.createReadStream('guide.mp4') });
-            if (!result.fileID || !result.fileID.endsWith('/' + cloudPath)) throw new Error('id');
-            stage = 'verify';
-            const copy = await app.downloadFile({ fileID: result.fileID });
-            if (!film.equals(copy.fileContent)) throw new Error('content');
-            console.log('Cloud copy verified byte for byte');
-            if (typeof app.getUploadMetadata === 'function') {
-              stage = 'metadata';
-              const metadata = await app.getUploadMetadata({ cloudPath });
-              console.log('File reference reproducible', metadata.data?.fileId === result.fileID);
+            const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex').slice(0,16);
+            stage = 'metadata';
+            const { data } = await app.getUploadMetadata({ cloudPath });
+            const { fileId: fileID, cosFileId, token, authorization, url } = data;
+            if (!fileID.endsWith('/' + cloudPath)) throw Error();
+            console.log('Resolved file reference');
+            const COS = require('cos-nodejs-sdk-v5');
+            const cos = new COS({ SecretId:secretId, SecretKey:secretKey, Timeout:100000, MaxRetryTimes:1 });
+            const host = new URL(url).hostname;
+            const match = host.match(/^([a-z0-9-]+)\.cos[.-]([a-z0-9-]+)\.myqcloud\.com$/i);
+            if (!match) throw {code:'ENDPOINT'};
+            const ref = { Bucket:match[1], Region:match[2], Key:cloudPath };
+            stage = 'check';
+            let exists = true;
+            try { await cos.headObject(ref); }
+            catch(e) {
+              if (e.statusCode !== 404) throw e;
+              exists = false;
             }
+            console.log('Already present', exists);
+            if (!exists) {
+              if (hash(film) !== id) throw {code:'RENDER_MISMATCH'};
+              stage = 'multipart';
+              const { UploadId } = await cos.multipartInit({ ...ref, ContentType:'video/mp4', Headers:{'x-cos-meta-fileid':cosFileId} });
+              const size = 1048576;
+              try {
+                const Parts = await Promise.all(Array.from({ length:Math.ceil(film.length/size) },async (_,i) => {
+                  const Body = film.subarray(i*size,(i+1)*size);
+                  const PartNumber = i + 1;
+                  const { ETag } = await cos.multipartUpload({ ...ref, UploadId, PartNumber, Body, ContentLength:Body.length });
+                  console.log('Uploaded part', PartNumber);
+                  return { PartNumber, ETag };
+                }));
+                await cos.multipartComplete({ ...ref, UploadId, Parts });
+              } catch(e) {
+                await cos.multipartAbort({ ...ref, UploadId }).catch(() => {});
+                throw e;
+              }
+            }
+            stage = 'verify';
+            const { fileContent } = await app.downloadFile({ fileID });
+            if (hash(fileContent) !== id) throw {code:'CHECKSUM'};
+            console.log('Verified cloud file',id,fileContent.length);
           };
-          main().catch(e => {
+          const timer = setTimeout(() => { console.error(stage, 'timeout'); process.exit(1); },290000);
+          main().then(() => process.exit(0)).catch(e => {
+            clearTimeout(timer);
             const code = String(e.code || e.statusCode || 'error');
             console.error(stage, /^[A-Z0-9_.-]{1,48}$/i.test(code) ? code : 'failed');
-            process.exitCode = 1;
+            process.exit(1);
           });
           NODE
