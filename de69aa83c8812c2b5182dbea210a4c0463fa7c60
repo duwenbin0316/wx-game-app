@@ -1,0 +1,16 @@
+miniprogram/pkg-hk-trip/pages/index/plan.js
+  h_232f42819e46fd 77,83-84,88
+tests/hk-journey.test.js
+  h_232f42819e46fd 26-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de69aa83c8812c2b5182dbea210a4c0463fa7c60",
+  "prompts": {},
+  "humans": {
+    "h_232f42819e46fd": {
+      "author": "杜文斌 <duwenbin@duwenbindeMacBook-Pro.local>"
+    }
+  }
+}

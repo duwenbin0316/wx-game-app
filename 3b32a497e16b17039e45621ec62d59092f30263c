@@ -1,0 +1,14 @@
+miniprogram/pkg-hk-trip/pages/index/index.wxss
+  h_232f42819e46fd 9,109,206-217,1392,1395,1398-1400,1403-1408,1417-1422
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b32a497e16b17039e45621ec62d59092f30263c",
+  "prompts": {},
+  "humans": {
+    "h_232f42819e46fd": {
+      "author": "杜文斌 <duwenbin@duwenbindeMacBook-Pro.local>"
+    }
+  }
+}

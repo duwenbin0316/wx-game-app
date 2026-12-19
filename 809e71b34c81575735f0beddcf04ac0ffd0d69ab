@@ -1,0 +1,32 @@
+miniprogram/pkg-hk-trip/data/trip-data.js
+  h_232f42819e46fd 715-725,765
+miniprogram/pkg-hk-trip/pages/index/fireworks.js
+  h_232f42819e46fd 1-194
+miniprogram/pkg-hk-trip/pages/index/index.js
+  h_232f42819e46fd 9,15,18,42,67,85-86,110,118,176-177,214-219,527-565
+miniprogram/pkg-hk-trip/pages/index/index.wxml
+  h_232f42819e46fd 105,277-295,306,599-622,803-820
+miniprogram/pkg-hk-trip/pages/index/index.wxss
+  h_232f42819e46fd 2087-2288
+miniprogram/pkg-hk-trip/pages/index/plan.js
+  h_232f42819e46fd 151-234
+miniprogram/pkg-hk-trip/pages/wallet/index.js
+  h_232f42819e46fd 15
+miniprogram/pkg-hk-trip/pages/wallet/index.wxml
+  h_232f42819e46fd 18-21,24-38
+miniprogram/pkg-hk-trip/pages/wallet/index.wxss
+  h_232f42819e46fd 39-61
+tests/hk-journey.test.js
+  h_232f42819e46fd 39-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "809e71b34c81575735f0beddcf04ac0ffd0d69ab",
+  "prompts": {},
+  "humans": {
+    "h_232f42819e46fd": {
+      "author": "杜文斌 <duwenbin@duwenbindeMacBook-Pro.local>"
+    }
+  }
+}

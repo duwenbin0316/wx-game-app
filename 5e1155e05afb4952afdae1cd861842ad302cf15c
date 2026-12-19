@@ -1,0 +1,24 @@
+miniprogram/app.json
+  h_232f42819e46fd 14-22
+miniprogram/pages/home/index.js
+  h_232f42819e46fd 8-14
+miniprogram/pkg-hk-trip/pages/index/index.js
+  h_232f42819e46fd 1-416
+miniprogram/pkg-hk-trip/pages/index/index.json
+  h_232f42819e46fd 1-6
+miniprogram/pkg-hk-trip/pages/index/index.wxml
+  h_232f42819e46fd 1-217
+miniprogram/pkg-hk-trip/pages/index/index.wxss
+  h_232f42819e46fd 1-684
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e1155e05afb4952afdae1cd861842ad302cf15c",
+  "prompts": {},
+  "humans": {
+    "h_232f42819e46fd": {
+      "author": "杜文斌 <duwenbin@duwenbindeMacBook-Pro.local>"
+    }
+  }
+}
