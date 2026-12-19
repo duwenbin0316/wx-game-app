@@ -1,4 +1,4 @@
-// 所有香港坐标均通过香港政府地理资讯 ALS 官方门牌 WGS-84 坐标严格转换为微信 wx.openLocation 所需的 GCJ-02 火星坐标
+// 地图与 wx.openLocation 共用 GCJ-02 坐标。
 const TABS = [
   { id: 'overview', top: '总览', sub: '5天' },
   { id: 'd1', top: 'D1', sub: '12.30' },
@@ -59,6 +59,21 @@ const HOTEL_INFO = {
   ]
 };
 
+const KOWLOON_STATION_LOC = {
+  name: '港铁九龙站（机场快线市区预办登机）',
+  address: '香港九龙尖沙咀柯士甸道西1号九龙站',
+  latitude: 22.304029,
+  longitude: 114.166458
+};
+
+// T1 旁的机场快线机场站，WGS-84 22.3160, 113.9366（Wikidata Q2828748）转 GCJ-02。
+const HK_AIRPORT_LOC = {
+  name: '香港国际机场 T1（机场快线机场站）',
+  address: '香港赤鱲角香港国际机场一号客运大楼',
+  latitude: 22.312992,
+  longitude: 113.941455
+};
+
 const TAXI_CARDS = [
   {
     id: 'hotel',
@@ -76,12 +91,7 @@ const TAXI_CARDS = [
     cnAddress: '市區預辦登機 落客區（唔該唔好去高鐵站）',
     enText: 'Airport Express Kowloon Station (In-Town Check-in Drop-off)',
     fareTip: 'Day 5 退房打车约 5 分钟 / HKD 35–45；提醒师傅去「机场快线预办登机」别误送高铁西九龙站',
-    loc: {
-      name: '港铁九龙站（机场快线市区预办登机）',
-      address: '香港九龙尖沙咀柯士甸道西1号九龙站',
-      latitude: 22.304029,
-      longitude: 114.166458
-    }
+    loc: KOWLOON_STATION_LOC
   },
   {
     id: 'peak',
@@ -114,6 +124,7 @@ const TAXI_CARDS = [
 ];
 
 const T5_PARKING_LOC = {
+  city: 'xiy',
   name: '西安咸阳国际机场T5停车楼',
   address: '西安咸阳国际机场T5航站楼东侧GTC综合交通中心P5A/P5B停车楼',
   navKeyword: '西安咸阳国际机场T5航站楼-P5B停车楼',
@@ -124,6 +135,7 @@ const T5_PARKING_LOC = {
 const NYE_SPOTS = [
   {
     id: 'harbour',
+    mapLabel: '海港城',
     name: '海港城 · 海运观点',
     badge: '最省力首选',
     arriveTime: '21:00–21:45 凭券从容入场',
@@ -139,6 +151,7 @@ const NYE_SPOTS = [
   },
   {
     id: 'westk',
+    mapLabel: '艺术公园',
     name: '西九文化区 · 艺术公园',
     badge: '免费最松弛',
     arriveTime: '20:00–20:45 到场草坪占位',
@@ -154,6 +167,7 @@ const NYE_SPOTS = [
   },
   {
     id: 'avenue',
+    mapLabel: '文化中心',
     name: '文化中心 / 星光大道',
     badge: '免费正 C 位',
     arriveTime: '19:00 前进场（前排栏杆需更早）',
@@ -579,17 +593,14 @@ const DAYS = [
         tagType: 'blue',
         chips: ['🚕 亮顶部「去九龙站托运」卡', '💵 车费含行李约 HKD 40 现金'],
         desc: '大堂门口直接拦红色的士，给师傅看打车卡指明去「机场快线九龙站市区预办登机落客区」（切勿误去高铁站）。',
-        loc: {
-          name: '港铁九龙站（机场快线市区预办登机）',
-          address: '香港九龙尖沙咀柯士甸道西1号九龙站',
-          latitude: 22.304029,
-          longitude: 114.166458
-        }
+        routeLoc: HOTEL_INFO.loc,
+        loc: KOWLOON_STATION_LOC
       },
       {
         id: 'd5-2',
         time: '08:05',
         title: '国泰航空九龙站市区预办登机',
+        loc: KOWLOON_STATION_LOC,
         tag: '王炸',
         tagType: 'gold',
         chips: ['🎫 先买快线二人行套票 HKD 150', '🧳 直接托运大箱领登机牌'],
@@ -599,6 +610,7 @@ const DAYS = [
         id: 'd5-3',
         time: '08:25',
         title: '22 分钟抵香港 T1 · 禁区吃米其林何洪记',
+        loc: HK_AIRPORT_LOC,
         tag: '美食',
         tagType: 'orange',
         chips: ['🍜 何洪记干炒牛河 · 及第粥', '🛍️ 奇华饼家 / 迪士尼商店补遗'],
@@ -755,6 +767,7 @@ module.exports = {
   TABS,
   HOTEL_INFO,
   TAXI_CARDS,
+  HK_AIRPORT_LOC,
   T5_PARKING_LOC,
   NYE_SPOTS,
   DAY4_EVENING,

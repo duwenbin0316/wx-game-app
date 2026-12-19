@@ -68,6 +68,73 @@ test('两套晚间路线和三个跨年候选点均投影到总览、时间轴�
   }
 });
 
+test('五天的香港路线均按游览顺序连线，首尾衔接香港机场，西安单独显示', () => {
+  const days = plan.buildDays('peakFirst', 'harbour', {});
+  const routes = days.map(day => plan.routeFor(day, 'hkg'));
+  for (const route of routes) {
+    assert.ok(route.stops.length >= 2);
+    const [sw, ne] = route.bounds;
+    const points = route.stops.map(({ latitude, longitude }) => ({ latitude, longitude }));
+    assert.deepEqual(route.lines[0].points, points);
+    route.stops.forEach((stop, index) => {
+      assert.equal(route.markers[index].id, index + 1);
+      assert.equal(route.markers[index].label.content, String(index + 1));
+      assert.ok(stop.latitude > sw.latitude && stop.latitude < ne.latitude);
+      assert.ok(stop.longitude > sw.longitude && stop.longitude < ne.longitude);
+    });
+  }
+  const arrival = routes[0].stops[0];
+  assert.match(arrival.name, /香港国际机场/);
+  assert.equal(arrival.time, plan.flights.out.arrival);
+  assert.deepEqual(routes[4].stops.map(stop => stop.label), ['龙堡国际', '九龙站', '香港机场']);
+  assert.equal(routes[4].stops[2].longitude, arrival.longitude);
+  for (const day of [days[0], days[4]]) {
+    const xian = plan.routeFor(day, 'xiy');
+    assert.equal(xian.stops.length, 1);
+    assert.match(xian.stops[0].name, /西安/);
+    assert.deepEqual(xian.lines, []);
+  }
+});
+
+test('每日页默认带路线，打卡保留当前视野，换日或换方案更新站点', () => {
+  let page;
+  global.Page = config => { page = config; };
+  try {
+    require('../miniprogram/pkg-hk-trip/pages/index/index');
+  } finally {
+    delete global.Page;
+  }
+  const state = { day4Mode: 'peakFirst', nyeId: 'harbour' };
+  page._session = { state };
+  page._coverId = 0;
+  page.setData = patch => { page.data = { ...page.data, ...patch }; };
+  page._switchTab('overview');
+  assert.equal(page.data.route, null);
+  for (const id of ['d1', 'd2', 'd3', 'd4', 'd5']) {
+    page._switchTab(id);
+    assert.equal(page.data.route.key, id + '-hkg');
+    if (id === 'd1' || id === 'd5') page.onMapCity();
+    const before = page.data.route;
+    assert.equal(before.city, id === 'd1' || id === 'd5' ? 'xiy' : 'hkg');
+    state[id + '-1'] = true;
+    page._renderPlan();
+    assert.equal(page.data.route, before);
+    if (id === 'd2') {
+      state.nyeId = 'westk';
+      page._renderPlan();
+      assert.equal(page.data.route.stops[5].label, '艺术公园');
+      assert.equal(page.data.route.stops[5].time, '20:00');
+    }
+    if (id === 'd4') {
+      state.day4Mode = 'busFirst';
+      page._renderPlan();
+      assert.deepEqual(page.data.route.stops.slice(3).map(s => s.key), ['d4-4b', 'd4-5b', 'd4-6b']);
+    }
+  }
+  page._switchTab('tips');
+  assert.equal(page.data.route, null);
+});
+
 // 模拟条件写入，以便真实并发执行两个云函数请求。
 function memoryDb() {
   const docs = new Map();

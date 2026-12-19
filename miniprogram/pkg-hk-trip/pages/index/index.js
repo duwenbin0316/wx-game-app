@@ -38,7 +38,6 @@ Page({
 
     tabs: TABS,
     activeTab: 'overview',
-    showMap: false,
     route: null,
     next: null,
     moment: null,
@@ -195,12 +194,12 @@ Page({
       this._atlasKey = atlasKey;
     }
     if (activeTab !== 'overview') patch.atlasFull = false;
-    if (this.data.showMap && index >= 0) {
-      const sameDay = activeTab === this.data.activeTab;
-      const city = sameDay && this.data.route ? this.data.route.city : 'hkg';
-      patch.route = routeFor(currentDay, city);
-    } else {
-      patch.showMap = false;
+    if (index < 0) {
+      patch.route = null;
+    } else if (activeTab !== this.data.activeTab || !this.data.route ||
+      (activeTab === 'd2' && spot.id !== this.data.selectedNyeId) ||
+      (activeTab === 'd4' && state.day4Mode !== this.data.day4Mode)) {
+      patch.route = routeFor(currentDay);
     }
     this._clockKey = now.date + ':' + now.minutes;
     this.setData(patch);
@@ -244,11 +243,18 @@ Page({
   },
 
   onAtlasReset() {
-    const atlas = this.data.atlas;
-    if (!atlas || !wx.createMapContext) return;
-    const map = wx.createMapContext('journey-map', this);
+    this._fitMap('journey-map', this.data.atlas);
+  },
+
+  onRouteReset() {
+    this._fitMap('day-map', this.data.route);
+  },
+
+  _fitMap(id, view) {
+    if (!view || !wx.createMapContext) return;
+    const map = wx.createMapContext(id, this);
     if (map && map.includePoints) {
-      map.includePoints({ points: atlas.bounds, padding: [22, 16, 22, 16] });
+      map.includePoints({ points: view.bounds, padding: [22, 16, 22, 16] });
     }
   },
 
@@ -260,17 +266,14 @@ Page({
     });
   },
 
-  onChangeView(event) {
-    const showMap = event.currentTarget.dataset.view === 'map';
-    this.setData({ showMap, route: showMap ? routeFor(this.data.currentDay, 'hkg') : null });
-  },
-
   onMapCity() {
+    if (!this.data.route || !this.data.route.crossCity) return;
     const city = this.data.route.city === 'hkg' ? 'xiy' : 'hkg';
     this.setData({ route: routeFor(this.data.currentDay, city) });
   },
 
   onMarker(event) {
+    if (!this.data.route) return;
     const id = event.markerId || (event.detail && event.detail.markerId);
     const loc = this.data.route.stops[Number(id) - 1];
     if (loc) this._openLocation(loc);

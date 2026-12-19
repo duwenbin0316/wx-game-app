@@ -1,4 +1,4 @@
-const { DAYS, DAY4_EVENING, NYE_SPOTS } = require('../../data/trip-data');
+const { DAYS, DAY4_EVENING, NYE_SPOTS, HK_AIRPORT_LOC } = require('../../data/trip-data');
 
 const arrival = { harbour: '21:00', westk: '20:00', avenue: '18:30' };
 const spots = NYE_SPOTS.map(spot => ({ ...spot, planTime: arrival[spot.id] }));
@@ -41,7 +41,7 @@ function project(day, mode, spot) {
             : '先回酒店，再在附近吃晚饭。按所选观赏位安排出发，留意当日人流管制。' };
       }
       if (item.id !== 'd2-6') return item;
-      return { ...item, time: spot.planTime, loc: spot.loc, title: '跨年倒数 · ' + spot.name,
+      return { ...item, time: spot.planTime, loc: spot.loc, mapLabel: spot.mapLabel, title: '跨年倒数 · ' + spot.name,
         chips: [spot.arriveTime, '计划到场时间'], desc: '活动、开放范围和入场要求以当日公告为准。' + spot.walkBack };
     });
     return { ...day, items, highlights: [...day.highlights.slice(0, 2), spot.planTime + ' ' + spot.name],
@@ -129,23 +129,68 @@ function nextStop(day, now) {
   };
 }
 
-// 只连接同城的有效坐标。跨城段分开显示，避免地图被拉到全国尺度。
-function routeFor(day, city) {
-  const points = day.items.filter(it => it.loc).map(it => ({
-    ...it.loc, time: it.time, key: it.id, city: it.loc.latitude > 30 ? 'xiy' : 'hkg'
-  }));
-  const stops = points.filter(p => p.city === city);
-  const markers = stops.map((p, i) => ({
-    id: i + 1, latitude: p.latitude, longitude: p.longitude,
-    iconPath: '/pkg-hk-trip/images/stop.png', width: 24, height: 24,
+const ROUTE_NAMES = {
+  'd1-1': 'T5 停车楼', 'd1-3': '龙堡国际', 'd1-4': '麦文记',
+  'd2-1': '新兴食家', 'd2-2': '坚尼地城', 'd2-3': '电车总站', 'd2-4': '铜锣湾', 'd2-5': '龙堡国际',
+  'd3-1': '澳洲牛奶公司', 'd3-2': '柯士甸站', 'd3-3': '迪士尼',
+  'd4-1': '点点心', 'd4-2': '天星码头', 'd4-3': '大馆',
+  'd4-4': '山顶缆车', 'd4-5': '卢吉道', 'd4-6': '中环 H2K',
+  'd4-4b': '中环 H2K', 'd4-5b': '山顶缆车', 'd4-6b': '卢吉道',
+  'd5-1': '龙堡国际', 'd5-2': '九龙站', 'd5-3': '香港机场', 'd5-4': 'T5 停车楼'
+};
+
+// 全日视野下，佐敦和坚尼地城的几站可能只隔几像素。错开编号，保留真实坐标。
+const LABEL_OFFSETS = {
+  'd1-3': [0, 14], 'd1-4': [0, -14],
+  'd2-1': [12, 12], 'd2-2': [-14, 0], 'd2-3': [11, -14],
+  'd3-1': [11, -11], 'd3-2': [-11, 11],
+  'd5-1': [10, 11], 'd5-2': [-10, -11]
+};
+
+function routeMarker(stop, index) {
+  const [dx, dy] = LABEL_OFFSETS[stop.key] || [0, 0];
+  return {
+    id: index + 1, latitude: stop.latitude, longitude: stop.longitude,
+    iconPath: '/pkg-hk-trip/images/stop.png', width: 9, height: 9,
     anchor: { x: 0.5, y: 0.5 },
-    label: { content: String(i + 1), fontSize: 12, color: '#ffffff',
-      anchorX: -3.5, anchorY: -7, textAlign: 'center' }
-  }));
+    label: {
+      content: String(index + 1), fontSize: 12, color: '#FFFFFF',
+      bgColor: '#104C40', borderColor: '#FFFFFF', borderWidth: 1, borderRadius: 12,
+      padding: 4, anchorX: dx - 9, anchorY: dy - 11, textAlign: 'center'
+    }
+  };
+}
+
+function routeFor(day, city = 'hkg') {
+  const points = day.items.filter(it => it.routeLoc || it.loc).map(it => {
+    const loc = it.routeLoc || it.loc;
+    return { ...loc, key: it.id, label: it.mapLabel || ROUTE_NAMES[it.id] || loc.name,
+      time: it.id === 'd5-4' ? flights.back.arrival : it.time };
+  });
+  // 去程值机在西安，抵港时间单独用于地图，不增加打卡任务。
+  if (day.id === 'd1') {
+    points.unshift({ ...HK_AIRPORT_LOC, key: 'arrival', label: '香港机场', time: flights.out.arrival });
+  }
+  const stops = points.filter(p => (p.city || 'hkg') === city);
+  if (!stops.length) return null;
   const coords = stops.map(({ latitude, longitude }) => ({ latitude, longitude }));
-  return { stops, markers, city, crossCity: points.length !== stops.length,
-    center: coords[0] || points[0], bounds: coords.length > 1 ? coords : [],
-    lines: coords.length > 1 ? [{ points: coords, color: '#B94F2AFF', width: 4, dottedLine: true }] : [] };
+  const lats = coords.map(p => p.latitude);
+  const lngs = coords.map(p => p.longitude);
+  const south = Math.min(...lats);
+  const north = Math.max(...lats);
+  const west = Math.min(...lngs);
+  const east = Math.max(...lngs);
+  const pad = Math.max((east - west) * 0.15, (north - south) * 0.2, 0.003);
+  return {
+    key: day.id + '-' + city, city, crossCity: stops.length !== points.length,
+    stops, markers: stops.map(routeMarker),
+    center: { latitude: (south + north) / 2, longitude: (west + east) / 2 },
+    bounds: [
+      { latitude: south - pad, longitude: west - pad },
+      { latitude: north + pad, longitude: east + pad }
+    ],
+    lines: coords.length > 1 ? [{ points: coords, color: '#B94F2AFF', width: 4, dottedLine: true }] : []
+  };
 }
 
 function formatSpan(mins) {

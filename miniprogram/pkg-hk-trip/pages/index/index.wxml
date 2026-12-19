@@ -302,32 +302,37 @@
         <text>放烟花 ✨</text>
       </view>
     </view>
-    <view class="mode-switch">
-      <view class="mode-choice {{!showMap ? 'mode-active' : ''}}" bindtap="onChangeView" data-view="list">时间轴</view>
-      <view class="mode-choice {{showMap ? 'mode-active' : ''}}" bindtap="onChangeView" data-view="map">路线地图</view>
-    </view>
-
-    <view class="route-card" wx:if="{{showMap}}">
-      <view class="route-head">
-        <text>{{route.city === 'hkg' ? '香港' : '出发地'}} · {{route.stops.length}} 个地点</text>
-        <view wx:if="{{route.crossCity}}" class="city-toggle" bindtap="onMapCity">切换至{{route.city === 'hkg' ? '出发地' : '香港'}} ⇄</view>
+    <!-- 日期和城市切换时重建地图，打卡时保留手动缩放。 -->
+    <view class="route-card" wx:if="{{route}}">
+      <view class="atlas-head">
+        <text class="atlas-title">当日路线</text>
+        <text class="atlas-count">{{route.city === 'hkg' ? '香港' : '西安'}} · {{route.stops.length}} 站</text>
+        <view class="atlas-action" bindtap="onRouteReset" hover-class="atlas-pressed" aria-role="button">复位</view>
+        <view wx:if="{{route.crossCity}}" class="atlas-action atlas-size" bindtap="onMapCity"
+          hover-class="atlas-pressed" aria-role="button">切换{{route.city === 'hkg' ? '西安' : '香港'}} ⇄</view>
       </view>
-      <map wx:if="{{!showTaxiModal && !showCalcModal && !lightboxSrc && !showFireworks}}" class="route-map"
-        latitude="{{route.center.latitude}}" longitude="{{route.center.longitude}}" scale="14"
-        markers="{{route.markers}}" include-points="{{route.bounds}}" polyline="{{route.lines}}"
-        bindmarkertap="onMarker" />
-      <view wx:else class="route-map"></view>
-      <text class="route-note">虚线仅示意游览顺序，点地点可打开导航。仅列出已有坐标的站点。</text>
-      <view class="route-stop" wx:for="{{route.stops}}" wx:key="key" data-loc="{{item}}" bindtap="onNavigate">
-        <text class="stop-number">{{index + 1}}</text>
-        <text class="stop-clock">{{item.time}}</text>
-        <text class="stop-place">{{item.name}}</text>
-        <text>↗</text>
+      <view class="route-viewport">
+        <block wx:if="{{!showTaxiModal && !showCalcModal && !lightboxSrc && !showFireworks}}">
+          <map wx:for="{{[route]}}" wx:key="key" id="day-map" class="atlas-map"
+            latitude="{{item.center.latitude}}" longitude="{{item.center.longitude}}" scale="14"
+            markers="{{item.markers}}" include-points="{{item.bounds}}" polyline="{{item.lines}}"
+            enable-scroll="{{true}}" enable-zoom="{{true}}" enable-rotate="{{false}}"
+            bindmarkertap="onMarker" bindlabeltap="onMarker" />
+        </block>
       </view>
+      <view class="route-stations">
+        <view class="route-stop" wx:for="{{route.stops}}" wx:key="key" data-loc="{{item}}" bindtap="onNavigate"
+          hover-class="atlas-pressed" aria-role="button" aria-label="{{item.time + ' 导航至' + item.name}}">
+          <view class="stop-rail"><text class="stop-number">{{index + 1}}</text></view>
+          <text class="stop-place">{{item.label}}</text>
+          <text class="stop-clock">{{item.time}}</text>
+        </view>
+      </view>
+      <text class="route-note">{{route.lines.length ? '虚线表示游览顺序，' : ''}}点站名或编号打开导航</text>
     </view>
 
     <!-- 主题照片已移到页首，保留当日提示和进度。 -->
-    <view class="photo-card" wx:if="{{!showMap}}">
+    <view class="photo-card">
       <view class="morning-brief">
         <view class="morning-brief-mark"></view>
         <text class="morning-brief-text">{{currentDay.morningBrief}}</text>
@@ -465,7 +470,7 @@
 
     <!-- 贴士卡（Day 3） -->
     <!-- 竖向结构化时间轴（左侧圆圈可打卡，关键要素胶囊化一眼扫清） -->
-    <view class="timeline-card" wx:if="{{!showMap}}">
+    <view class="timeline-card">
       <view class="timeline-hint-bar">
         <text>轻点圆圈打卡，再点一次撤销</text>
       </view>
