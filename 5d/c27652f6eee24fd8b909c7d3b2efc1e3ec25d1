@@ -1,0 +1,31 @@
+miniprogram/pkg-hk-trip/pages/index/index.wxml
+  s_b9c5ef1117e549::t_b4d43a56b4c65b 305-329,331,335,473
+miniprogram/pkg-hk-trip/data/trip-data.js
+  s_b9c5ef1117e549::t_42560773c5ef29 1,62-76,94,127,138,154,170,596-597,603,613,770
+miniprogram/pkg-hk-trip/pages/index/plan.js
+  s_b9c5ef1117e549::t_b48f06e9591a14 1,44,132-154,156-175,177-193
+miniprogram/pkg-hk-trip/pages/index/index.wxss
+  s_b9c5ef1117e549::t_6472e81578a068 1922,2030-2075
+tests/hk-journey.test.js
+  s_b9c5ef1117e549::t_7a420d578a9655 71-98
+  s_b9c5ef1117e549::t_105790725dabef 118
+  s_b9c5ef1117e549::t_6260fafaf5896a 99-117,119-137
+miniprogram/pkg-hk-trip/pages/index/index.js
+  s_b9c5ef1117e549::t_271772612c966d 197-202,246-255,257,270,276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5dc27652f6eee24fd8b909c7d3b2efc1e3ec25d1",
+  "prompts": {},
+  "sessions": {
+    "s_b9c5ef1117e549": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eab-8cb9-72a1-a502-705b15bf6f1d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "duwenbin0316 <duwenbin0316@gmail.com>"
+    }
+  }
+}
