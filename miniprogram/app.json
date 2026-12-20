@@ -14,6 +14,15 @@
   ],
   "subpackages": [
     {
+      "root": "pkg-coach",
+      "name": "coach",
+      "pages": [
+        "pages/index/index",
+        "pages/session/index",
+        "pages/records/index"
+      ]
+    },
+    {
       "root": "pkg-hk-trip",
       "name": "hkTrip",
       "pages": [

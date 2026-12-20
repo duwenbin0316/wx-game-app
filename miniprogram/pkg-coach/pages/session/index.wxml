@@ -1,0 +1,72 @@
+<view class="screen">
+  <block wx:if="{{stage === 'detail'}}">
+    <view class="hero tall">
+      <image class="photo {{course.type}}" mode="widthFix" src="../../workouts.jpg" />
+      <view class="shade"></view>
+      <view class="hero-copy">
+        <view class="tag">{{level}} · {{course.minutes}} 分钟</view>
+        <view class="heading">{{course.title}}</view>
+      </view>
+    </view>
+    <view class="copy">{{course.type === 'walk' ? '平路走，保持能说完整句话的速度。过街注意安全。' : '只做一轮。按次数完成，剩余时间休息，不赶速度。'}}</view>
+    <view class="panel">
+      <view class="step" wx:for="{{course.steps}}" wx:key="id">
+        <view class="row"><view class="strong">{{item.title}}</view><view class="tag">{{item.seconds}} 秒</view></view>
+        <view class="small">{{item.hint}}</view>
+      </view>
+    </view>
+    <view class="small">出现胸痛、明显气短或晕厥，立即停止并寻求急救。</view>
+    <view wx:if="{{preview}}" class="action" bindtap="back">返回今日计划</view>
+    <view wx:else class="action primary" hover-class="pressed" bindtap="start">开始计时</view>
+  </block>
+  <block wx:elif="{{stage === 'running'}}">
+    <view class="hero">
+      <image class="photo {{course.type}}" mode="widthFix" src="../../workouts.jpg" />
+      <view class="shade"></view>
+      <view class="hero-copy">{{course.title}} · {{level}}</view>
+    </view>
+    <view class="center">
+      <view class="tag">{{paused ? '已暂停' : '训练中'}} · {{pos + 1}} / {{course.steps.length}}</view>
+      <view class="heading">{{step.title}}</view>
+      <view class="clock">{{clock}}</view>
+      <view class="copy">{{step.hint}}</view>
+      <view class="small">接下来 · {{next}}</view>
+    </view>
+    <view class="action primary" bindtap="toggle">{{paused ? '继续训练' : '暂停'}}</view>
+    <view class="row">
+      <view class="action half" bindtap="early">提前结束</view>
+      <view class="action half pink" bindtap="stop">身体不适，停止</view>
+    </view>
+    <view class="small">离开页面或锁屏会暂停。请保持页面开启，切换动作时有轻震提示。</view>
+  </block>
+  <block wx:elif="{{stage === 'feedback'}}">
+    <view class="tag">{{course.title}} · {{level}}</view>
+    <view class="heading">今天感觉如何？</view>
+    <view class="panel row">
+      <view>实际运动时间</view>
+      <input class="entry" type="number" maxlength="3" placeholder="分钟" bindinput="onInput" value="{{minutes}}" />
+      <view>分钟</view>
+    </view>
+    <view class="copy">按实际完成的整分钟数记录。未满一分钟可返回并选择休息。</view>
+    <view wx:for="{{feelings}}" wx:key="*this" class="action" hover-class="pressed" data-index="{{index}}" bindtap="record">{{item}}</view>
+    <view class="action pink" bindtap="stop">身体不适，暂停计划</view>
+    <view class="action" bindtap="back">放弃记录</view>
+  </block>
+  <block wx:elif="{{stage === 'done'}}">
+    <view class="center">
+      <view class="check">✓</view>
+      <view class="heading">已完成打卡</view>
+      <view class="tag">{{course.title}} · {{feel}}</view>
+      <view class="clock">{{minutes}}<text class="title"> 分钟</text></view>
+      <view class="copy">{{advice}}</view>
+    </view>
+    <view class="action primary" bindtap="back">查看本周进度</view>
+  </block>
+  <block wx:elif="{{stage === 'stopped'}}">
+    <view class="heading pink">已暂停训练</view>
+    <view class="copy">先休息并确认不适原因。症状反复请就医，胸痛、明显气短或晕厥请立即寻求急救。</view>
+    <view class="action" bindtap="back">返回计划</view>
+  </block>
+  <view wx:elif="{{stage === 'error'}}" class="copy">无法读取训练计划，请返回重试。</view>
+  <view wx:else class="copy">正在读取训练计划…</view>
+</view>

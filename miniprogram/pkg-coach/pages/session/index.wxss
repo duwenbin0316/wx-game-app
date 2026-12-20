@@ -1,0 +1,11 @@
+@import "../../common.wxss";
+.tall { height: 546rpx; }
+.tall .photo { top: -24rpx; }
+.step { border-bottom: 1rpx solid #343438; padding: 18rpx 0; }
+.step:last-child { border-bottom: 0; }
+.center { text-align: center; padding: 32rpx 0; }
+.center .heading { font-size: 50rpx; padding-top: 10rpx; }
+.clock { font-size: 152rpx; font-weight: 650; line-height: 1.16; letter-spacing: -5rpx; font-variant-numeric: tabular-nums; }
+.clock .title { letter-spacing: 0; }
+.entry { text-align: right; width: 160rpx; min-height: 86rpx; font-size: 44rpx; color: #bbf938; }
+.check { font-size: 115rpx; color: #bbf938; border-radius: 50%; width: 200rpx; line-height: 200rpx; border: 14rpx solid #bbf938; margin: 80rpx auto 60rpx; }

@@ -1,0 +1,17 @@
+@import "../../common.wxss";
+.switch { display: flex; padding: 7rpx; background: #1b1b1d; margin: 24rpx 0; border-radius: 30rpx; }
+.choice { flex: 1; line-height: 70rpx; border-radius: 24rpx; text-align: center; font-size: 27rpx; font-weight: 600; }
+.selected { background: #46464b; }
+.levels { margin: 20rpx 0 0; }
+.levels .selected { background: #bbf938; color: #0a1000; }
+.dates { margin-bottom: 24rpx; }
+.date { width: 13.7%; padding: 10rpx 0; text-align: center; font-size: 22rpx; color: #aaaab1; }
+.day-num { width: 51rpx; line-height: 51rpx; border: 4rpx solid #727279; border-radius: 50%; margin: 6rpx auto; color: white; font-weight: 650; font-size: 25rpx; }
+.walk .day-num { border-color: #bbf938; }
+.strength .day-num { border-color: #49dcff; }
+.active { background: #28282d; border-radius: 28rpx; color: #fff; }
+.rings { width: 150rpx; height: 150rpx; }
+.count { font-weight: 650; font-size: 34rpx; }
+.color-0 { color: #ff3979; }
+.color-1 { color: #bbf938; }
+.color-2 { color: #49dcff; }

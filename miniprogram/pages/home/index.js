@@ -6,6 +6,13 @@ Page({
   data: {
     games: [
       {
+        id: 'coach',
+        icon: '🏋️',
+        name: '私人教练',
+        desc: '28 天轻量减脂 · 午间走路与居家力量',
+        url: '/pkg-coach/pages/index/index'
+      },
+      {
         id: 'hk-trip',
         icon: '🎆',
         name: '香港跨年攻略',

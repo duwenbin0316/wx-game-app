@@ -1,0 +1,35 @@
+<view class="screen">
+  <view class="tag">近 28 天 · kg</view>
+  <view class="heading">体重趋势</view>
+  <view class="panel">
+    <view class="row">
+      <view><view class="small">近 7 天平均</view><view class="heading tag">{{week}}</view></view>
+      <view><view class="small">前 7 天平均</view><view class="heading">{{previous}}</view></view>
+    </view>
+    <block wx:if="{{points.length}}">
+      <canvas id="trend" type="2d" class="trend"></canvas>
+      <view class="row small"><view>{{points[0].date}}</view><view>{{latest}}</view></view>
+    </block>
+    <view class="copy" wx:else>记录今天的体重，开始观察变化。</view>
+  </view>
+  <view class="row">
+    <input class="weight" type="digit" maxlength="5" value="{{input}}" bindinput="onInput" placeholder="{{current ? current + ' kg' : '今日体重 kg'}}" />
+    <view class="pill save" bindtap="weigh">{{current ? '更新今天' : '保存体重'}}</view>
+  </view>
+  <view class="copy">尽量选早晨起床后、早餐前称重。每天保留一次，平均值仅统计有记录的日子。</view>
+  <view class="title">打卡记录</view>
+  <view class="small" wx:if="{{!history.length}}">完成训练或记录休息后会显示在这里。</view>
+  <view class="row line" wx:for="{{history}}" wx:key="day">
+    <view class="small">{{item.date}}</view>
+    <view class="description">{{item.title}} {{item.level}}
+      <view wx:if="{{item.minutes}}" class="small">{{item.minutes}} 分钟 · {{item.feel}}</view>
+    </view>
+    <view class="pill" data-day="{{item.day}}" data-kind="log" bindtap="remove">删除</view>
+  </view>
+  <view class="title" wx:if="{{entries.length}}">称重记录</view>
+  <view class="row line" wx:for="{{entries}}" wx:key="day">
+    <view class="small">{{item.date}}</view><view>{{item.kg}} kg</view>
+    <view class="pill" data-day="{{item.day}}" data-kind="weights" bindtap="remove">删除</view>
+  </view>
+  <view class="copy">数据只保存在当前设备，清除小程序数据后记录将丢失。</view>
+</view>
