@@ -6,11 +6,17 @@ on:
       - master
     paths:
       - 'miniprogram/**'
+      - 'project.config.json'
       - 'tools/hk-film/**'
       - '.github/workflows/upload.yml'
 
 permissions:
   contents: read
+
+# One uploader per branch. Keep the newest pending build while an upload finishes.
+concurrency:
+  group: wechat-upload-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   APP_VERSION: 1.3.0
@@ -23,56 +29,92 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Prepare offline guide inside the video subpackage
-        timeout-minutes: 10
-        run: bash tools/hk-film/build.sh
-
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Install CloudBase SDK outside the app
-        run: npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP" @cloudbase/node-sdk@4.2.2
+      # Cache only the two generated files. Always resolve the cloud ID afresh.
+      - name: Restore offline guide
+        id: film
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            miniprogram/pkg-hk-film/guide.mp4
+            miniprogram/pkg-hk-film/poster.jpg
+          key: hk-film-v1-${{ hashFiles('tools/hk-film/build.sh', 'tools/hk-film/*.py', 'miniprogram/pkg-hk-film/manifest.js', 'miniprogram/pkg-hk-film/chapters.js') }}
+
+      - name: Prepare offline guide inside the video subpackage
+        if: steps.film.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        run: bash tools/hk-film/build.sh
+
+      - name: Check guide chapters and offline resources
+        run: |
+          node --test tests/hk-film.test.js tests/wechat-package.test.js
+          test -s miniprogram/pkg-hk-film/guide.mp4
+          test -s miniprogram/pkg-hk-film/poster.jpg
+          test "$(stat -c %s miniprogram/pkg-hk-film/guide.mp4)" -lt 1490000
+
+      # Save before network-dependent steps so an upload retry can reuse the build.
+      - name: Save offline guide
+        if: steps.film.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            miniprogram/pkg-hk-film/guide.mp4
+            miniprogram/pkg-hk-film/poster.jpg
+          key: ${{ steps.film.outputs.cache-primary-key }}
+
+      - name: Restore WeChat tools
+        id: tools
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wechat-tools
+          key: wechat-tools-${{ runner.os }}-${{ runner.arch }}-node22-ci2.1.31-cloudbase4.2.2-v1
+
+      - name: Install WeChat tools outside the app
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/wechat-tools" miniprogram-ci@2.1.31 @cloudbase/node-sdk@4.2.2
+
+      - name: Save WeChat tools
+        if: steps.tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/wechat-tools
+          key: ${{ steps.tools.outputs.cache-primary-key }}
 
       - name: Resolve existing cloud video without uploading media
         timeout-minutes: 2
         env:
           TCB_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
-        run: NODE_PATH="$RUNNER_TEMP/node_modules" node tools/hk-film/resolve-cloud.js
-
-      - name: Check guide chapters and offline resources
-        run: |
-          node --test tests/hk-film.test.js
-          test -s miniprogram/pkg-hk-film/guide.mp4
-          test -s miniprogram/pkg-hk-film/poster.jpg
-          du -ab miniprogram/pkg-hk-film | tail -1
-
-      - name: Cache miniprogram-ci
-        id: cache-ci
-        uses: actions/cache@v4
-        with:
-          path: /usr/local/lib/node_modules
-          key: npm-global-miniprogram-ci-2.1.31
-
-      - name: Install miniprogram-ci
-        if: steps.cache-ci.outputs.cache-hit != 'true'
-        run: npm install -g miniprogram-ci@2.1.31
+        run: NODE_PATH="$RUNNER_TEMP/wechat-tools/node_modules" node tools/hk-film/resolve-cloud.js
 
       - name: Inject version into code
         run: |
           sed -i "s/version: 'dev'/version: '$APP_VERSION'/" miniprogram/pages/online/index.js
 
-      - name: Write private key
-        run: echo "${{ secrets.WECHAT_PRIVATE_KEY }}" > private.wxe5b06e8c6ba926fc.key
-
       - name: Upload miniprogram
-        timeout-minutes: 16
+        timeout-minutes: 25
+        shell: bash
+        env:
+          WECHAT_PRIVATE_KEY: ${{ secrets.WECHAT_PRIVATE_KEY }}
         run: |
-          miniprogram-ci upload \
+          set -euo pipefail
+          key="$(mktemp)"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$WECHAT_PRIVATE_KEY" > "$key"
+          unset WECHAT_PRIVATE_KEY
+          "$RUNNER_TEMP/wechat-tools/node_modules/.bin/miniprogram-ci" upload \
             --pp . \
-            --pkp ./private.wxe5b06e8c6ba926fc.key \
+            --pkp "$key" \
             --appid wxe5b06e8c6ba926fc \
-            --uv $APP_VERSION \
+            --uv "$APP_VERSION" \
             -r 1 \
-            --enable-es6 true
+            --enable-es6 true 2>&1 | awk '
+              { print; fflush() }
+              /upload zip buffer size:/ && $NF ~ /^[0-9]+$/ {
+                printf "WeChat upload package: %d bytes (COS threshold: 5242880)\n", $NF >> ENVIRON["GITHUB_STEP_SUMMARY"]
+                if ($NF >= 4980736) print "::warning::WeChat upload exceeds 95% of the 5 MiB direct upload budget. Check large assets."
+              }'

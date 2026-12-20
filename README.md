@@ -93,7 +93,9 @@ node --test tests/nut-sort.test.js
 
 推送到 `master` 分支自动触发：
 - `cloudfunctions/**` 变更 → 自动部署云函数到 TCB
-- `miniprogram/**` 变更 → 自动上传小程序 v1.3.0
+- `miniprogram/**`、`project.config.json`、`tools/hk-film/**` 或上传工作流变更 → 自动上传小程序 v1.3.0
+
+上传任务复用离线视频和发布工具缓存。更改视频生成脚本、章节或影片清单会触发重新生成。微信工具在压缩包超过 5 MiB 时自动切到 COS 上传，工作流会在达到 95% 时警告并在摘要中显示字节数。若需使用旧模板图片，请先移除对应的 `packOptions.ignore` 规则。
 
 ## 文档
 
