@@ -9,10 +9,14 @@
       </view>
     </view>
     <view class="copy">{{course.hint}}</view>
+    <view class="controls">
+      <view class="setting {{sound ? 'enabled' : ''}}" bindtap="toggleSound" hover-class="pressed">提示音 · {{sound ? '开' : '关'}}</view>
+      <view class="setting {{motion ? 'enabled' : ''}}" bindtap="toggleMotion" hover-class="pressed">{{motion ? '动画演示' : '静态图解'}}</view>
+    </view>
     <view wx:if="{{!preview}}" class="action primary" hover-class="pressed" bindtap="start">开始计时</view>
     <view class="row guide">
       <view class="title">动作示范</view>
-      <view class="small">点按查看大图</view>
+      <view class="small">{{motion ? '点按看动画' : '点按查看大图'}}</view>
     </view>
     <view class="panel steps">
       <view class="step row" wx:for="{{course.steps}}" wx:key="id" bindtap="showExample" data-index="{{index}}" hover-class="pressed">
@@ -29,7 +33,10 @@
     <view wx:if="{{example}}" class="overlay" bindtap="closeExample" catchtouchmove="true">
       <view class="panel example">
         <view class="row"><view class="title">{{example.title}}</view><view class="tag seconds">{{example.seconds}} 秒</view></view>
-        <image class="demo" mode="aspectFit" src="{{example.image}}" aria-label="{{example.title}}示意图" />
+        <view class="demo">
+          <image class="still" mode="aspectFit" src="{{example.image}}" aria-label="{{example.title}}示意图" />
+          <canvas wx:if="{{motion}}" type="2d" id="coach-motion" class="motion" aria-label="{{example.title}}动画" />
+        </view>
         <view class="copy">{{example.hint}}</view>
         <view class="action">关闭</view>
       </view>
@@ -40,8 +47,15 @@
       <view class="small">{{course.title}} · {{level}}</view>
       <view class="tag">{{paused ? '已暂停' : '训练中'}} · {{pos + 1}} / {{course.steps.length}}</view>
     </view>
+    <view class="controls">
+      <view class="setting {{sound ? 'enabled' : ''}}" bindtap="toggleSound" hover-class="pressed">提示音 · {{sound ? '开' : '关'}}</view>
+      <view class="setting {{motion ? 'enabled' : ''}}" bindtap="toggleMotion" hover-class="pressed">{{motion ? '动画演示' : '静态图解'}}</view>
+    </view>
     <view class="center running">
-      <image class="demo" mode="aspectFit" src="{{step.image}}" aria-label="{{step.title}}示意图" />
+      <view class="demo">
+        <image class="still" mode="aspectFit" src="{{step.image}}" aria-label="{{step.title}}示意图" />
+        <canvas wx:if="{{motion}}" type="2d" id="coach-motion" class="motion" aria-label="{{step.title}}动画" />
+      </view>
       <view class="heading">{{step.title}}</view>
       <view class="clock">{{clock}}</view>
       <view class="copy">{{step.hint}}</view>

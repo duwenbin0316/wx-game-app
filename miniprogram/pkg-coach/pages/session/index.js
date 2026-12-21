@@ -1,14 +1,19 @@
 const plan = require('../../plan');
 const store = require('../../store');
+const { createPlayer } = require('../../player');
+const { createCues } = require('../../cues');
 
 Page({
   data: {
-    stage: 'loading', feelings: plan.FEELINGS, paused: false, minutes: '', example: null
+    stage: 'loading', feelings: plan.FEELINGS, paused: false, minutes: '', example: null,
+    sound: true, motion: true
   },
 
   onLoad(options) {
     const state = store.load();
     if (!state) return this.setData({ stage: 'error' });
+    this.player = createPlayer(this);
+    this.cues = createCues();
     const active = state.active;
     const recover = !!active && (options.recover === '1' ||
       (active.date === Number(options.date) && active.slot === options.slot));
@@ -23,6 +28,7 @@ Page({
     }
     const manual = !recover && options.manual === '1' && date <= plan.today();
     this.setData({
+      sound: state.sound !== false, motion: state.motion !== false,
       date, slot, course, mode, level: plan.MODES[mode], preview: date !== plan.today(),
       stage: manual ? 'feedback' : 'detail',
       minutes: manual ? String(course.minutes) : ''
@@ -34,7 +40,7 @@ Page({
         this.setData({ stage: 'feedback', minutes: active.minutes });
       } else {
         this.setData({ stage: 'running', paused: active.paused });
-        if (active.paused) this.display(this.elapsed);
+        if (active.paused) this.display(this.elapsed, true);
       }
     }
   },
@@ -48,11 +54,39 @@ Page({
     store.save(state);
   },
 
+  toggleSound() {
+    const sound = !this.data.sound;
+    this.setData({ sound });
+    if (sound) this.cues.play('start');
+    else this.cues.stop();
+    const state = store.load();
+    if (state) store.save({ ...state, sound });
+  },
+
+  toggleMotion() {
+    const motion = !this.data.motion;
+    this.player.stop();
+    this.setData({ motion }, () => this.showMotion());
+    const state = store.load();
+    if (state) store.save({ ...state, motion });
+  },
+
+  showMotion() {
+    const { stage, motion, example, step, paused, offsetMs } = this.data;
+    if (!motion || this.hidden) return;
+    if (stage === 'detail' && example) {
+      this.player.show(example, Date.now(), undefined, true);
+    } else if (stage === 'running' && step) {
+      this.player.show(step, this.origin + offsetMs, paused ? this.elapsed - offsetMs : undefined);
+    }
+  },
+
   showExample(e) {
-    this.setData({ example: this.data.course.steps[e.currentTarget.dataset.index] });
+    this.setData({ example: this.data.course.steps[e.currentTarget.dataset.index] }, () => this.showMotion());
   },
 
   closeExample() {
+    this.player.stop();
     this.setData({ example: null });
   },
 
@@ -79,6 +113,7 @@ Page({
     this.setData({ stage: 'running' });
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     this.resume();
+    if (this.data.sound) this.cues.play('start');
   },
 
   resume() {
@@ -90,30 +125,42 @@ Page({
 
   startDisplay() {
     if (this.timer !== undefined) return;
-    this.tick();
+    this.tick(true);
     if (this.data.stage !== 'running') return;
     wx.setKeepScreenOn({ keepScreenOn: true });
     this.timer = setInterval(() => this.tick(), 250);
   },
 
-  tick() {
+  tick(sync = false) {
     if (this.data.stage === 'running' && !this.data.paused) {
-      this.display(Math.max(0, Date.now() - this.origin));
+      this.display(Math.max(0, Date.now() - this.origin), sync);
     }
   },
 
-  display(elapsed) {
+  display(elapsed, sync = false) {
     const frame = plan.atTime(this.data.course.steps, elapsed);
-    if (!frame) return this.finish(this.data.course.minutes);
-    if (frame.pos !== this.data.pos || frame.clock !== this.data.clock) {
-      if (this.data.pos !== undefined && frame.pos !== this.data.pos && wx.vibrateShort) {
-        wx.vibrateShort({ type: 'light' });
-      }
-      this.setData(frame);
+    const audible = this.data.sound && !sync && !this.hidden;
+    if (!frame) {
+      this.finish(this.data.course.minutes);
+      if (audible) this.cues.play('finish');
+      return;
     }
+    const changed = frame.pos !== this.data.pos;
+    if (!sync && !changed && frame.clock === this.data.clock) return;
+    if (changed && !sync && this.data.pos !== undefined) {
+      if (wx.vibrateShort) wx.vibrateShort({ type: 'light' });
+      const recovery = frame.step.move === 'rest' || frame.step.move === 'slow';
+      if (audible) this.cues.play(recovery ? 'rest' : 'start');
+    } else if (audible && frame.left <= 3) {
+      this.cues.play('count');
+    }
+    if (changed || sync) this.setData(frame, () => this.showMotion());
+    else this.setData({ left: frame.left, clock: frame.clock });
   },
 
   clearTimer() {
+    if (this.player) this.player.stop();
+    if (this.cues) this.cues.stop();
     if (this.timer !== undefined) {
       clearInterval(this.timer);
       this.timer = undefined;
@@ -127,7 +174,7 @@ Page({
     this.elapsed = Math.max(0, Date.now() - this.origin);
     this.clearTimer();
     this.setData({ paused: true });
-    this.display(this.elapsed);
+    this.display(this.elapsed, true);
     this.checkpoint();
   },
 
@@ -189,14 +236,19 @@ Page({
   },
 
   onShow() {
+    this.hidden = false;
     if (this.data.stage === 'running' && !this.data.paused) this.startDisplay();
+    else this.showMotion();
   },
 
   onHide() {
+    this.hidden = true;
     this.clearTimer();
   },
 
   onUnload() {
+    this.hidden = true;
     this.clearTimer();
+    if (this.cues) this.cues.destroy();
   }
 });

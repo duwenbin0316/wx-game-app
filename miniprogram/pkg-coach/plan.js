@@ -34,8 +34,8 @@ function pickSlot(date, log, hour) {
   return hour >= 17 ? 'evening' : 'lunch';
 }
 
-function segment(move, title, hint, seconds = 60) {
-  return { title, hint, seconds, image: '../../moves/' + move + '.png' };
+function segment(move, title, hint, seconds = 60, reps = 0) {
+  return { move, title, hint, seconds, reps, image: '../../moves/' + move + '.png' };
 }
 
 function walk(week, mode) {
@@ -105,7 +105,7 @@ function strength(week, mode, day) {
   const steps = [segment('march', '原地慢走', '收好杂物，铺稳瑜伽垫，先活动肩膀和髋部。', warm)];
   for (let i = 1; i <= rounds; i++) {
     for (const [move, name, hint] of moves) {
-      steps.push(segment(move, name + ' × ' + reps, '第 ' + i + ' 轮 · ' + hint, 40));
+      steps.push(segment(move, name + ' × ' + reps, '第 ' + i + ' 轮 · ' + hint, 40, reps));
       steps.push(segment('rest', '恢复与换动作', '起身或换位要慢，休息不够请手动暂停。', 20));
     }
     if (i < rounds) steps.push(segment('rest', '轮间休息', '恢复呼吸，下一轮保持动作质量。'));
@@ -200,13 +200,15 @@ function summary(state, week) {
 
 function atTime(steps, elapsed) {
   let seconds = Math.floor(elapsed / 1000);
+  let offsetMs = 0;
   for (let i = 0; i < steps.length; i++) {
     if (seconds < steps[i].seconds) {
       const left = steps[i].seconds - seconds;
       const clock = ('0' + Math.floor(left / 60)).slice(-2) + ':' + ('0' + left % 60).slice(-2);
-      return { pos: i, clock, step: steps[i], next: steps[i + 1] ? steps[i + 1].title : '完成训练' };
+      return { pos: i, clock, left, offsetMs, step: steps[i], next: steps[i + 1] ? steps[i + 1].title : '完成训练' };
     }
     seconds -= steps[i].seconds;
+    offsetMs += steps[i].seconds * 1000;
   }
   return null;
 }

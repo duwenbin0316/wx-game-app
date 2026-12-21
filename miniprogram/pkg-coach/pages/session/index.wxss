@@ -23,3 +23,8 @@
 .clock .title { letter-spacing: 0; }
 .entry { text-align: right; width: 160rpx; min-height: 86rpx; font-size: 44rpx; color: #bbf938; }
 .check { font-size: 115rpx; color: #bbf938; border-radius: 50%; width: 200rpx; line-height: 200rpx; border: 14rpx solid #bbf938; margin: 80rpx auto 60rpx; }
+.controls { display: flex; justify-content: center; padding: 12rpx 0 0; }
+.setting { color: #bcbdc5; background: #1e1e21; border-radius: 32rpx; min-width: 170rpx; margin: 0 8rpx; text-align: center; line-height: 60rpx; font-size: 25rpx; font-weight: 600; }
+.setting.enabled { color: #bbf938; background: #1d2710; }
+.demo { position: relative; overflow: hidden; }
+.still, .motion { position: absolute; width: 100%; height: 100%; top: 0; left: 0; }

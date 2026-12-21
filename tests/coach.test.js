@@ -360,3 +360,87 @@ test('存储写入失败不显示成功，下一轮保留已完成的历史', ()
   assert.equal(home.data.item, null);
   assert.equal(store.load().log[plan.today()], undefined);
 });
+
+test('各动作在计时段内有不同姿势，关节坐标有效，力量动画使用课程次数', () => {
+  const { paint } = require('../miniprogram/pkg-coach/motion');
+  const moves = new Map();
+  for (let date = monday; date < monday + 28; date++) {
+    for (const { key } of plan.slots(date)) {
+      for (const mode of [0, 1, 2]) {
+        const { steps } = plan.course(monday, date, key, mode);
+        let elapsed = 0;
+        for (const step of steps) {
+          assert.equal(plan.atTime(steps, elapsed + 300).offsetMs, elapsed);
+          elapsed += step.seconds * 1000;
+          if (step.title.includes(' × ')) assert.ok(step.title.endsWith(' × ' + step.reps));
+          moves.set(step.move, step);
+        }
+      }
+    }
+  }
+  function pose(step, seconds) {
+    const calls = [];
+    const ctx = {};
+    for (const name of ['save', 'translate', 'rotate', 'scale', 'restore', 'beginPath', 'moveTo',
+      'lineTo', 'stroke', 'arc', 'quadraticCurveTo', 'fill', 'fillRect']) {
+      ctx[name] = (...args) => {
+        assert.ok(args.every(Number.isFinite), step.title);
+        calls.push([name, ...args]);
+      };
+    }
+    paint(ctx, step.move, seconds, step.reps, step.seconds);
+    return calls;
+  }
+  for (const step of moves.values()) {
+    assert.notDeepEqual(pose(step, 0), pose(step, 0.42), step.move);
+    pose(step, step.seconds / 2);
+  }
+});
+
+test('只在前台按秒播放音效，静音与图解设置会保留，退出释放播放器', t => {
+  startMonday(t);
+  const played = [];
+  const released = [];
+  wx.createInnerAudioContext = () => ({
+    play() {
+      const name = path.basename(this.src, '.mp3');
+      assert.ok(fs.existsSync(path.join(__dirname, '../miniprogram', this.src)));
+      assert.equal(this.obeyMuteSwitch, true);
+      played.push(name);
+    },
+    stop() {},
+    destroy() { released.push(this.src); }
+  });
+  const s = page('session');
+  let now = 100000;
+  t.mock.method(Date, 'now', () => now);
+  s.onLoad({ date: monday, slot: 'evening', mode: 1 });
+  s.start();
+  try {
+    for (const ms of [117000, 117250, 118000, 119000, 120000, 160000]) {
+      now = s.origin + ms;
+      s.tick();
+    }
+    assert.deepEqual(played, ['start', 'count', 'count', 'count', 'start', 'rest']);
+    s.onHide();
+    now += 143000;
+    s.onShow();
+    assert.equal(played.length, 6);
+    s.toggleMotion();
+    s.toggleSound();
+    now += 15000;
+    s.tick();
+    assert.equal(played.length, 6);
+    const restored = page('session');
+    restored.onLoad({ recover: '1' });
+    assert.equal(restored.data.sound, false);
+    assert.equal(restored.data.motion, false);
+    restored.onUnload();
+    s.toggleSound();
+    now = s.origin + 780000;
+    s.tick();
+    s.tick();
+    assert.deepEqual(played.slice(6), ['start', 'finish']);
+  } finally { s.onUnload(); }
+  assert.equal(released.length, 4);
+});
