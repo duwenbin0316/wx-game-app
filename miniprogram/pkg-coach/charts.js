@@ -26,7 +26,7 @@ function rings(page) {
       ctx.globalAlpha = 1;
       const start = -Math.PI / 2;
       ctx.beginPath();
-      ctx.arc(w / 2, w / 2, r, start, start + Math.PI * 2 * value / goal);
+      ctx.arc(w / 2, w / 2, r, start, start + Math.PI * 2 * Math.min(1, value / goal));
       ctx.stroke();
     });
   });

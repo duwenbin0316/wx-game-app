@@ -1,7 +1,7 @@
 <view class="screen" wx:if="{{ready}}">
   <view class="row">
     <view>
-      <view class="tag">28 天 · 轻量减脂</view>
+      <view class="tag">28 天 · 分时训练</view>
       <view class="heading">我的教练</view>
     </view>
     <view class="pill" bindtap="openRecords" hover-class="pressed">体重与记录 ›</view>
@@ -14,7 +14,7 @@
     <view wx:for="{{days}}" wx:key="index" wx:for-item="day" wx:for-index="n"
       class="date {{day.type}} {{index === day.index ? 'active' : ''}}" bindtap="pickDay" data-index="{{day.index}}">
       <view>{{day.name}}</view>
-      <view class="day-num">{{day.done ? '✓' : day.index + 1}}</view>
+      <view class="day-num {{day.partial ? 'partial' : ''}}">{{day.done ? '✓' : day.index + 1}}</view>
       <view>{{day.date}}</view>
     </view>
   </view>
@@ -23,38 +23,53 @@
     <view class="copy">请先确认不适原因。症状反复请就医，胸痛、明显气短或晕厥请立即寻求急救。</view>
     <view class="action" bindtap="confirmChange">评估后恢复轻量活动</view>
   </view>
+  <view class="panel" wx:elif="{{pending}}">
+    <view class="tag">待继续或确认</view>
+    <view class="title">{{pending}}</view>
+    <view class="action primary" bindtap="recover">返回本次训练</view>
+    <view class="action" bindtap="discard">放弃本次训练</view>
+  </view>
   <view class="panel" wx:elif="{{current >= 28}}">
     <view class="title">本轮 28 天已结束</view>
     <view class="copy">回顾训练和体重变化，准备好再开始下一轮。</view>
     <view class="action primary" bindtap="confirmChange" data-action="cycle">开始下一轮</view>
   </view>
-  <view class="panel" wx:elif="{{item}}">
-    <view class="tag">第 {{index + 1}} 天 · 已打卡</view>
-    <view class="title">{{item.title}} {{item.minutes ? item.minutes + ' 分钟' : ''}}</view>
-    <view class="copy">{{item.feel || '今天留给恢复，不用补练。'}}</view>
-    <view class="action" bindtap="openRecords">查看记录</view>
-  </view>
   <block wx:else>
-    <view class="hero">
-      <image class="photo {{course.type}}" mode="widthFix" src="../../workouts.jpg" />
-      <view class="shade"></view>
-      <view class="hero-copy">
-        <view>{{index === current ? '今天' : '第 ' + (index + 1) + ' 天'}} · {{course.when}}</view>
-        <view class="heading">{{course.title}}</view>
-        <view>{{course.minutes}} 分钟 · {{course.equipment}}</view>
+    <view class="slots row">
+      <view wx:for="{{sessions}}" wx:key="key" wx:for-item="part" data-slot="{{part.key}}"
+        class="part {{slot === part.key ? 'chosen' : ''}}" bindtap="pickSession">
+        {{part.label}} · {{part.name}} {{part.done ? '✓' : ''}}
       </view>
     </view>
-    <view class="switch levels">
-      <view class="choice {{mode === i ? 'selected' : ''}}" wx:for="{{levels}}" wx:key="*this" wx:for-index="i"
-        data-index="{{i}}" bindtap="changeMode">{{item}}</view>
+    <view class="panel" wx:if="{{item}}">
+      <view class="tag">第 {{index + 1}} 天 · {{course.when}}已记录</view>
+      <view class="title">{{item.title}} {{item.minutes ? item.minutes + ' 分钟' : ''}}</view>
+      <view class="copy">{{item.feel || '该时段已休息，不用补练。'}}</view>
+      <view class="action" bindtap="openRecords">查看记录</view>
     </view>
-    <view class="copy">{{tip}}</view>
-    <view class="action primary" bindtap="openSession" hover-class="pressed">{{index === current ? '查看训练并开始' : '查看训练内容'}} ›</view>
-    <view class="row" wx:if="{{index <= current}}">
-      <view class="action half" bindtap="openSession" data-manual="yes">已练过，补记</view>
-      <view class="action half" bindtap="rest">记录休息</view>
-    </view>
+    <block wx:else>
+      <view class="hero">
+        <image class="photo {{course.type}}" mode="widthFix" src="../../workouts.jpg" />
+        <view class="shade"></view>
+        <view class="hero-copy">
+          <view>{{index === current ? '今天' : '第 ' + (index + 1) + ' 天'}} · {{course.when}}</view>
+          <view class="heading">{{course.title}}</view>
+          <view>{{course.minutes}} 分钟 · {{course.equipment}}</view>
+        </view>
+      </view>
+      <view class="switch levels">
+        <view class="choice {{mode === i ? 'selected' : ''}}" wx:for="{{levels}}" wx:key="*this" wx:for-index="i"
+          data-index="{{i}}" bindtap="changeMode">{{item}}</view>
+      </view>
+      <view class="copy">{{tip}}</view>
+      <view class="action primary" bindtap="openSession" hover-class="pressed">{{index === current ? '查看训练并开始' : '查看训练内容'}} ›</view>
+      <view class="row" wx:if="{{index <= current}}">
+        <view class="action half" bindtap="openSession" data-manual="yes">已练过，补记</view>
+        <view class="action half" bindtap="rest">这段休息</view>
+      </view>
+    </block>
   </block>
+  <view class="row"><view class="strong">本周活动</view><view class="tag">{{minutes}} 分钟</view></view>
   <view class="panel row">
     <canvas type="2d" class="rings" id="rings"></canvas>
     <view wx:for="{{rings}}" wx:key="title" class="metric">
@@ -62,6 +77,6 @@
       <view class="count color-{{index}}">{{item.value}} / {{item.goal}}</view>
     </view>
   </view>
-  <view class="small">训练记录仅保存在本机。每周按恢复情况选档，疲劳时可以休息。</view>
+  <view class="small">午间和晚上分开记录，休息不计活动量。日期下方的圆点表示当天只记录了一段。</view>
 </view>
 <view wx:else class="screen copy">暂时无法读取记录，请重新进入。</view>

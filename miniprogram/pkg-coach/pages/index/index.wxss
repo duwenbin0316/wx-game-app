@@ -4,7 +4,7 @@
 .selected { background: #46464b; }
 .levels { margin: 20rpx 0 0; }
 .levels .selected { background: #bbf938; color: #0a1000; }
-.dates { margin-bottom: 24rpx; }
+.dates { margin-bottom: 18rpx; }
 .date { width: 13.7%; padding: 10rpx 0; text-align: center; font-size: 22rpx; color: #aaaab1; }
 .day-num { width: 51rpx; line-height: 51rpx; border: 4rpx solid #727279; border-radius: 50%; margin: 6rpx auto; color: white; font-weight: 650; font-size: 25rpx; }
 .walk .day-num { border-color: #bbf938; }
@@ -16,3 +16,11 @@
 .color-0 { color: #ff3979; }
 .color-1 { color: #bbf938; }
 .color-2 { color: #49dcff; }
+
+.cardio .day-num { border-color: #ff9b59; }
+.partial { position: relative; }
+.partial::after { content: ""; position: absolute; width: 10rpx; height: 10rpx; border-radius: 50%; background: #fff; left: 21rpx; bottom: -7rpx; }
+.slots { gap: 14rpx; margin-bottom: 22rpx; }
+.part { flex: 1; border-radius: 26rpx; padding: 20rpx 0; text-align: center; background: #1a1a1d; font-size: 28rpx; font-weight: 600; color: #ccc; }
+.chosen { box-shadow: inset 0 0 0 2rpx #bbf938; background: #1c2613; color: #bbf938; }
+.hero { height: 364rpx; }

@@ -53,114 +53,219 @@ test('大厅入口和三个分包路由均指向存在的页面', () => {
   }
 });
 
-test('28 天 3 档时长、组间休息、每周目标和计时边界一致', () => {
-  for (let w = 0; w < 4; w++) {
-    const { days, rings } = plan.summary({ start: 0, log: {} }, w);
-    assert.equal(days.length, 7);
-    assert.equal(days.filter(d => d.type === 'strength').length, rings[2].goal);
-    assert.equal(days.filter(d => d.type === 'walk').length, 3);
-    assert.equal(days.filter(d => d.type === 'mobility').length, w < 2 ? 3 : 2);
-    for (const { index, type } of days) {
-      const lengths = type === 'walk' ? [4, [8, 10, 10, 12][w], [12, 12, 14, 16][w]] :
-        type === 'strength' ? [4, 8, 10] : [4, 6, 8];
-      lengths.forEach((minutes, mode) => {
-        const course = plan.course(index, mode);
-        assert.equal(course.minutes, minutes);
-        let elapsed = 0;
-        course.steps.forEach((step, i) => {
-          assert.equal(plan.atTime(course.steps, elapsed).pos, i);
-          elapsed += step.seconds * 1000;
-          assert.equal(plan.atTime(course.steps, elapsed - 1).clock, '00:01');
-        });
-        assert.equal(plan.atTime(course.steps, elapsed), null);
-      });
+const monday = plan.today(new Date(2026, 11, 21));
+function startMonday(t) {
+  setup();
+  t.mock.method(plan, 'today', () => monday);
+}
+
+test('任意星期开始均按实际工作日分两段，周末为室内整课', () => {
+  for (let offset = 0; offset < 7; offset++) {
+    const start = monday + offset;
+    for (let w = 0; w < 4; w++) {
+      const state = { start, log: {} };
+      const expected = [7, 5, 3];
+      const { days, rings } = plan.summary(state, w);
+      assert.deepEqual(rings.map(x => x.goal), expected);
+      let minutes = 0;
+      for (const { index } of days) {
+        const date = start + index;
+        const list = plan.slots(date);
+        const day = (offset + index) % 7;
+        assert.deepEqual(list.map(x => x.key), day < 5 ? ['lunch', 'evening'] : ['indoor']);
+        if (day < 5) assert.equal(list[0].type, 'walk');
+        assert.equal(list.at(-1).type, ['strength', 'cardio', 'mobility', 'strength', 'mobility', 'strength', 'cardio'][day]);
+        state.log[date] = {};
+        for (const { key, type } of list) {
+          const lengths = [0, 1, 2].map(mode => {
+            const course = plan.course(start, date, key, mode);
+            let elapsed = 0;
+            course.steps.forEach((step, i) => {
+              assert.equal(plan.atTime(course.steps, elapsed).pos, i);
+              elapsed += step.seconds * 1000;
+              assert.equal(plan.atTime(course.steps, elapsed - 1).clock, '00:01');
+            });
+            assert.equal(plan.atTime(course.steps, elapsed), null);
+            assert.equal(course.minutes * 60000, elapsed);
+            return course.minutes;
+          });
+          assert.equal(lengths[0], 4);
+          assert.ok(lengths[2] > lengths[1] && lengths[1] > 4);
+          if (type === 'walk') assert.equal(lengths[1], [12, 15, 18, 20][w]);
+          state.log[date][key] = { type, minutes: lengths[1] };
+          minutes += lengths[1];
+        }
+      }
+      const result = plan.summary(state, w);
+      assert.deepEqual(result.rings.map(x => x.value), expected);
+      assert.equal(result.minutes, minutes);
     }
   }
 });
 
-test('反馈按动作分类，只在两次足量轻松后建议进阶，吃力则减量', () => {
-  const state = { start: 100, log: {} };
-  const easy = { type: 'walk', mode: 1, minutes: 8, goal: 8, feel: '轻松' };
-  state.log[100] = easy;
-  state.log[102] = { ...easy, minutes: 4 };
-  assert.doesNotMatch(plan.advice(state, 4).tip, /进阶/);
-  state.log[102] = easy;
-  assert.match(plan.advice(state, 4).tip, /进阶/);
-  assert.equal(plan.advice(state, 4).mode, 1);
-  state.log[104] = { ...easy, feel: '吃力' };
-  assert.equal(plan.advice(state, 5).mode, 1);
-  assert.equal(plan.advice(state, 7).mode, 0);
+test('反馈只对同类生效，只有足量两次轻松才提示进阶', () => {
+  const state = { start: monday, log: {} };
+  const easy = { type: 'walk', mode: 1, minutes: 12, goal: 12, feel: '轻松' };
+  state.log[monday] = { lunch: easy };
+  state.log[monday + 1] = { lunch: { ...easy, minutes: 4 } };
+  assert.doesNotMatch(plan.advice(state, monday + 2, 'walk').tip, /进阶/);
+  state.log[monday + 1].lunch = easy;
+  assert.match(plan.advice(state, monday + 2, 'walk').tip, /进阶/);
+  assert.equal(plan.advice(state, monday + 2, 'walk').mode, 1);
+  state.log[monday + 2] = { lunch: { ...easy, feel: '吃力' } };
+  assert.equal(plan.advice(state, monday + 3, 'strength').mode, 1);
+  assert.equal(plan.advice(state, monday + 3, 'walk').mode, 0);
 });
 
-test('本地日历跨年及闰日按自然日计算', () => {
-  assert.equal(plan.today(new Date(2024, 2, 1)) - plan.today(new Date(2024, 1, 28)), 2);
-  assert.equal(plan.label(plan.today(new Date(2025, 11, 31, 23, 59)) + 1), '1/1');
-});
-
-test('新计划只允许当日开练，未来只可预览，补记不重复计数', () => {
-  const events = setup();
+test('午间与晚间分别记录、删除和计数，不能重复打卡', t => {
+  startMonday(t);
   const home = page('index');
   home.onShow();
-  assert.equal(home.data.index, 0);
+  assert.equal(plan.pickSlot(monday, {}, 12), 'lunch');
+  assert.equal(plan.pickSlot(monday, {}, 18), 'evening');
+  for (const slot of ['lunch', 'evening']) {
+    home.pickSession(event({ slot }));
+    const s = page('session');
+    s.onLoad({ date: monday, slot, mode: 1, manual: '1' });
+    s.onInput({ detail: { value: '0' } });
+    s.record(event({ index: 0 }));
+    assert.equal(s.data.stage, 'feedback');
+    s.onInput({ detail: { value: '10' } });
+    s.record(event({ index: 1 }));
+    s.record(event({ index: 2 }));
+    assert.equal(s.data.stage, 'done');
+    home.onShow();
+    if (slot === 'lunch') {
+      assert.equal(home.data.slot, 'evening');
+      assert.equal(home.data.days[0].partial, true);
+    }
+  }
+  assert.equal(home.data.days[0].done, true);
+  assert.equal(home.data.minutes, 20);
+  assert.deepEqual(home.data.rings.map(x => x.value), [1, 1, 1]);
+  const r = page('records');
+  r.onShow();
+  assert.deepEqual(r.data.history.map(x => x.slot), ['evening', 'lunch']);
+  r.remove(event({ day: monday, kind: 'log', slot: 'evening' }));
+  assert.equal(r.data.history.length, 1);
+  home.onShow();
+  assert.equal(home.data.slot, 'evening');
+  home.rest();
+  assert.equal(home.data.minutes, 10);
+  assert.deepEqual(home.data.rings.map(x => x.value), [1, 1, 0]);
+  assert.equal(store.load().log[monday].lunch.feel, '刚好');
+});
+
+test('未来只预览，拒绝错误时段、日期和档位', t => {
+  startMonday(t);
+  const home = page('index');
+  home.onShow();
   home.pickDay(event({ index: 2 }));
   home.rest();
   assert.deepEqual(store.load().log, {});
   const future = page('session');
-  future.onLoad({ date: plan.today() + 2, mode: 1, manual: '1' });
+  future.onLoad({ date: monday + 2, slot: 'evening', mode: 1, manual: '1' });
   future.start();
   assert.equal(future.data.stage, 'detail');
-  home.pickDay(event({ index: 0 }));
-  home.openSession(event({ manual: 'yes' }));
-  assert.match(events[0], /manual=1/);
-  const s = page('session');
-  s.onLoad({ date: plan.today(), mode: 1, manual: '1' });
-  s.onInput({ detail: { value: '0' } });
-  s.record(event({ index: 0 }));
-  assert.equal(s.data.stage, 'feedback');
-  s.onInput({ detail: { value: '9' } });
-  s.record(event({ index: 2 }));
-  s.record(event({ index: 0 }));
-  assert.equal(s.data.stage, 'done');
-  home.onShow();
-  assert.equal(home.data.item.feel, '吃力');
-  assert.equal(home.data.item.minutes, 9);
-  assert.deepEqual(home.data.rings.map(x => x.value), [1, 1, 0]);
-  home.pickDay(event({ index: 2 }));
-  assert.equal(home.data.mode, 0);
+  assert.equal(plan.course(monday, monday, 'indoor', 1), null);
+  assert.equal(plan.course(monday, monday + 28, 'lunch', 1), null);
+  assert.equal(plan.course(monday, monday, 'lunch', 5), null);
 });
 
-test('切后台暂停，恢复后不计后台时间，结束和退出清除定时器', t => {
-  const events = setup();
+test('后台计入进度，自动跨段，到点只进入待确认，不虚报完成', t => {
+  startMonday(t);
   const s = page('session');
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);
-  s.onLoad({ date: plan.today(), mode: 2 });
+  s.onLoad({ date: monday, slot: 'lunch', mode: 1 });
   s.start();
   try {
-    assert.equal(s.data.clock, '02:00');
-    now += 125000;
-    s.tick();
-    assert.match(s.data.step.title, /快走/);
     s.onHide();
     assert.equal(s.timer, undefined);
+    assert.equal(s.data.paused, false);
+    now += 125000;
+    s.onShow();
+    assert.equal(s.data.step.title, '稳步走');
+    assert.equal(s.data.clock, '07:55');
+    s.onHide();
     now += 600000;
-    s.toggle();
-    assert.equal(s.data.clock, '00:55');
-    now += 595000;
-    s.tick();
+    s.onShow();
     assert.equal(s.data.stage, 'feedback');
     assert.equal(s.data.minutes, '12');
     assert.equal(s.timer, undefined);
-    assert.deepEqual(events, [true, false, true, false]);
-  } finally {
-    s.onUnload();
-  }
+    assert.deepEqual(store.load().log, {});
+    s.record(event({ index: 1 }));
+    assert.equal(store.load().active, null);
+  } finally { s.onUnload(); }
 });
 
+test('被回收后按原时间恢复，手动暂停不计时，跨午夜保存到开始日期', t => {
+  startMonday(t);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  let s = page('session');
+  try {
+    s.onLoad({ date: monday, slot: 'evening', mode: 1 });
+    s.start();
+    s.onUnload();
+    now += 50000;
+    const home = page('index');
+    home.onShow();
+    assert.ok(home.data.pending);
+    s = page('session');
+    s.onLoad({ recover: '1' });
+    s.onShow();
+    assert.equal(s.data.clock, '01:10');
+    s.toggle();
+    s.onHide();
+    s.onUnload();
+    now += 300000;
+    s = page('session');
+    s.onLoad({ recover: '1' });
+    s.onShow();
+    assert.equal(s.timer, undefined);
+    assert.equal(s.data.clock, '01:10');
+    s.toggle();
+    now += 20000;
+    s.early();
+    assert.equal(s.data.minutes, '1');
+    s.onUnload();
+    plan.today.mock.mockImplementation(() => monday + 1);
+    s = page('session');
+    s.onLoad({ recover: '1' });
+    assert.equal(s.data.stage, 'feedback');
+    s.record(event({ index: 1 }));
+    assert.equal(store.load().log[monday].evening.minutes, 1);
+    assert.equal(store.load().log[monday + 1], undefined);
+  } finally { s.onUnload(); }
+});
+
+test('旧版单日记录迁移不复制时长，午间已练仍可选晚课', t => {
+  startMonday(t);
+  const state = store.load();
+  state.start -= 2;
+  state.log[monday] = { type: 'walk', title: '午间轻松走', minutes: 8 };
+  state.log[monday - 1] = { type: 'rest', title: '休息', minutes: 0 };
+  state.weights[monday] = 70;
+  store.save(state);
+  const home = page('index');
+  home.onShow();
+  assert.equal(home.data.slot, 'evening');
+  assert.equal(home.data.minutes, 8);
+  home.rest();
+  const saved = store.load();
+  assert.equal(saved.log[monday].lunch.minutes, 8);
+  assert.equal(saved.log[monday - 1].indoor.type, 'rest');
+  assert.equal(saved.weights[monday], 70);
+});
+test('本地日历跨年及闰日按自然日计算', () => {
+  assert.equal(plan.today(new Date(2024, 2, 1)) - plan.today(new Date(2024, 1, 28)), 2);
+  assert.equal(plan.label(plan.today(new Date(2025, 11, 31, 23, 59)) + 1), '1/1');
+});
 test('提前结束按实际整分钟，身体不适会持久暂停，恢复后采用轻量档', () => {
   setup();
   const s = page('session');
-  s.onLoad({ date: plan.today(), mode: 1 });
+  s.onLoad({ date: plan.today(), slot: plan.slots(plan.today())[0].key, mode: 1 });
   s.start();
   s.origin -= 75000;
   s.early();
@@ -202,8 +307,10 @@ test('体重按天更新，周均排除空白日，删除记录同步进度', ()
   const home = page('index');
   home.onShow();
   home.rest();
-  assert.equal(home.data.rings[0].value, 1);
-  r.remove(event({ day: now, kind: 'log' }));
+  assert.equal(home.data.rings[0].value, 0);
+  r.onShow();
+  assert.equal(r.data.history[0].type, 'rest');
+  r.remove(event({ day: now, kind: 'log', slot: r.data.history[0].slot }));
   home.onShow();
   assert.equal(home.data.rings[0].value, 0);
 });
@@ -223,35 +330,4 @@ test('存储写入失败不显示成功，下一轮保留已完成的历史', ()
   home.rest();
   assert.equal(home.data.item, null);
   assert.equal(store.load().log[plan.today()], undefined);
-});
-
-test('原休息日可跟练舒展，反馈独立，保留旧休息打卡', () => {
-  setup();
-  const state = store.load();
-  state.start -= 3;
-  state.log[state.start + 1] = { type: 'rest', title: '休息', minutes: 0 };
-  store.save(state);
-  const home = page('index');
-  home.onShow();
-  assert.equal(home.data.days[1].name, '休息');
-  assert.equal(home.data.days[3].name, '舒展');
-  assert.equal(home.data.course.minutes, 6);
-  const session = page('session');
-  session.onLoad({ date: plan.today(), mode: 1 });
-  session.start();
-  try {
-    assert.equal(session.data.stage, 'running');
-    assert.equal(session.data.step.title, '原地踏步');
-    session.origin -= 360000;
-    session.tick();
-    session.record(event({ index: 2 }));
-  } finally {
-    session.onUnload();
-  }
-  home.onShow();
-  assert.deepEqual(home.data.rings.map(x => x.value), [2, 0, 0]);
-  assert.equal(home.data.item.type, 'mobility');
-  assert.equal(plan.advice(store.load(), 6).mode, 0);
-  assert.equal(plan.advice(store.load(), 4).mode, 1);
-  assert.equal(plan.advice(store.load(), 5).mode, 1);
 });

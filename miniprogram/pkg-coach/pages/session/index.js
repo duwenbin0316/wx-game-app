@@ -7,24 +7,45 @@ Page({
   },
 
   onLoad(options) {
-    const date = Number(options.date);
-    const mode = Number(options.mode);
     const state = store.load();
     if (!state) return this.setData({ stage: 'error' });
-    const index = date - state.start;
-    if (!Number.isInteger(index) || index < 0 || index > 27 || !plan.MODES[mode] ||
-        state.stopped || state.log[date]) {
+    const active = state.active;
+    const recover = !!active && (options.recover === '1' ||
+      (active.date === Number(options.date) && active.slot === options.slot));
+    const source = recover ? active : options;
+    const date = Number(source.date);
+    const slot = source.slot;
+    const mode = Number(source.mode);
+    const course = plan.course(state.start, date, slot, mode);
+    if (!course || state.stopped || (active && !recover) || (state.log[date] && state.log[date][slot])) {
       wx.navigateBack();
       return;
     }
-    const course = plan.course(index, mode);
-    course.steps.forEach((step, i) => { step.id = i; });
-    const manual = options.manual === '1' && date <= plan.today();
+    const manual = !recover && options.manual === '1' && date <= plan.today();
     this.setData({
-      date, course, mode, level: plan.MODES[mode], preview: date !== plan.today(),
+      date, slot, course, mode, level: plan.MODES[mode], preview: date !== plan.today(),
       stage: manual ? 'feedback' : 'detail',
       minutes: manual ? String(course.minutes) : ''
     });
+    if (recover) {
+      this.origin = active.origin;
+      this.elapsed = active.elapsed;
+      if (active.stage === 'feedback') {
+        this.setData({ stage: 'feedback', minutes: active.minutes });
+      } else {
+        this.setData({ stage: 'running', paused: active.paused });
+        if (active.paused) this.display(this.elapsed);
+      }
+    }
+  },
+
+  // Save only on transitions. A suspended or evicted page needs no background task.
+  checkpoint() {
+    const state = store.load();
+    if (!state) return;
+    const { date, slot, mode, stage, paused, minutes } = this.data;
+    state.active = { date, slot, mode, stage, paused, minutes, origin: this.origin, elapsed: this.elapsed };
+    store.save(state);
   },
 
   start() {
@@ -55,18 +76,27 @@ Page({
   resume() {
     this.origin = Date.now() - this.elapsed;
     this.setData({ paused: false });
+    this.checkpoint();
+    this.startDisplay();
+  },
+
+  startDisplay() {
+    if (this.timer !== undefined) return;
+    this.tick();
+    if (this.data.stage !== 'running') return;
     wx.setKeepScreenOn({ keepScreenOn: true });
     this.timer = setInterval(() => this.tick(), 250);
-    this.tick();
   },
 
   tick() {
-    const elapsed = Math.max(0, Date.now() - this.origin);
-    const frame = plan.atTime(this.data.course.steps, elapsed);
-    if (!frame) {
-      this.finish(this.data.course.minutes);
-      return;
+    if (this.data.stage === 'running' && !this.data.paused) {
+      this.display(Math.max(0, Date.now() - this.origin));
     }
+  },
+
+  display(elapsed) {
+    const frame = plan.atTime(this.data.course.steps, elapsed);
+    if (!frame) return this.finish(this.data.course.minutes);
     if (frame.pos !== this.data.pos || frame.clock !== this.data.clock) {
       if (this.data.pos !== undefined && frame.pos !== this.data.pos && wx.vibrateShort) {
         wx.vibrateShort({ type: 'light' });
@@ -83,28 +113,26 @@ Page({
     }
   },
 
-  pause() {
-    if (this.data.stage !== 'running' || this.data.paused) return;
+  toggle() {
+    if (this.data.stage !== 'running') return;
+    if (this.data.paused) return this.resume();
     this.elapsed = Math.max(0, Date.now() - this.origin);
     this.clearTimer();
     this.setData({ paused: true });
-  },
-
-  toggle() {
-    if (this.data.stage !== 'running') return;
-    if (this.data.paused) this.resume();
-    else this.pause();
+    this.display(this.elapsed);
+    this.checkpoint();
   },
 
   early() {
-    this.pause();
-    const minutes = Math.floor(this.elapsed / 60000);
+    const ms = this.data.paused ? this.elapsed : Date.now() - this.origin;
+    const minutes = Math.floor(Math.max(0, ms) / 60000);
     this.finish(Math.min(minutes, this.data.course.minutes));
   },
 
   finish(minutes) {
     this.clearTimer();
     this.setData({ stage: 'feedback', minutes: minutes ? String(minutes) : '' });
+    this.checkpoint();
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
 
@@ -114,38 +142,50 @@ Page({
 
   record(e) {
     if (this.data.stage !== 'feedback') return;
-    const { minutes, mode, course, date } = this.data;
+    const { minutes, mode, course, date, slot } = this.data;
     const feel = plan.FEELINGS[e.currentTarget.dataset.index];
     if (!feel || !/^[1-9]\d{0,2}$/.test(minutes) || Number(minutes) > 180) {
       wx.showToast({ title: '请填 1 到 180 的整分钟数', icon: 'none' });
       return;
     }
     const state = store.load();
-    if (!state || state.stopped || state.log[date] || date > plan.today()) return;
-    state.log[date] = {
+    if (!state || state.stopped || date > plan.today()) return;
+    const log = state.log[date] || {};
+    if (log[slot]) return;
+    log[slot] = {
       type: course.type, title: course.title, mode, goal: course.minutes,
       minutes: Number(minutes), feel
     };
+    state.log[date] = log;
+    state.active = null;
     if (store.save(state)) {
       const advice = feel === '吃力' ? '下次同类训练默认减到 4 分钟。' :
-        feel === '轻松' && mode === 0 ? '恢复良好时，下次可以试试常规版。' : '注意休息，明天看看身体的感受。';
+        feel === '轻松' && mode === 0 ? '恢复良好时，下次可以试试常规版。' : '按实际感受调整下一次训练。';
       this.setData({ stage: 'done', advice, feel });
     }
   },
 
   stop() {
-    this.pause();
+    this.clearTimer();
     const state = store.load();
-    if (state) store.save({ ...state, stopped: true });
+    if (state) store.save({ ...state, active: null, stopped: true });
     this.setData({ stage: 'stopped' });
   },
 
   back() {
+    if (this.data.stage === 'feedback') {
+      const state = store.load();
+      if (!state || !store.save({ ...state, active: null })) return;
+    }
     wx.navigateBack();
   },
 
+  onShow() {
+    if (this.data.stage === 'running' && !this.data.paused) this.startDisplay();
+  },
+
   onHide() {
-    this.pause();
+    this.clearTimer();
   },
 
   onUnload() {

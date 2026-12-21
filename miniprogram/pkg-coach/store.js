@@ -1,4 +1,4 @@
-const { today } = require('./plan');
+const { today, slots } = require('./plan');
 const KEY = 'coach_v1';
 
 function error() {
@@ -12,7 +12,17 @@ function load() {
       const initial = { start: today(), log: {}, weights: {}, stopped: false };
       return save(initial) ? initial : null;
     }
-    if (Number.isInteger(state.start) && state.log && state.weights) return state;
+    if (Number.isInteger(state.start) && state.log && state.weights) {
+      // Old installs saved a single entry per date. Never duplicate its minutes.
+      for (const date of Object.keys(state.log)) {
+        const item = state.log[date];
+        if (!item.type) continue;
+        const day = slots(Number(date));
+        const key = day.length === 1 ? 'indoor' : item.type === 'walk' ? 'lunch' : 'evening';
+        state.log[date] = { [key]: { ...item, legacy: true } };
+      }
+      return state;
+    }
   } catch (e) {
     console.warn('Coach storage read failed');
   }

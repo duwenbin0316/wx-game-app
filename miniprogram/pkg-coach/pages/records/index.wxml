@@ -19,12 +19,12 @@
   <view class="copy">尽量选早晨起床后、早餐前称重。每天保留一次，平均值仅统计有记录的日子。</view>
   <view class="title">打卡记录</view>
   <view class="small" wx:if="{{!history.length}}">完成训练或记录休息后会显示在这里。</view>
-  <view class="row line" wx:for="{{history}}" wx:key="day">
-    <view class="small">{{item.date}}</view>
+  <view class="row line" wx:for="{{history}}" wx:key="id">
+    <view class="small">{{item.date}}<view>{{item.when}}</view></view>
     <view class="description">{{item.title}} {{item.level}}
       <view wx:if="{{item.minutes}}" class="small">{{item.minutes}} 分钟 · {{item.feel}}</view>
     </view>
-    <view class="pill" data-day="{{item.day}}" data-kind="log" bindtap="remove">删除</view>
+    <view class="pill" data-day="{{item.day}}" data-kind="log" data-slot="{{item.slot}}" bindtap="remove">删除</view>
   </view>
   <view class="title" wx:if="{{entries.length}}">称重记录</view>
   <view class="row line" wx:for="{{entries}}" wx:key="day">

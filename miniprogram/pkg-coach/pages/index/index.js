@@ -16,20 +16,49 @@ Page({
     if (this.data.ready) charts.rings(this);
   },
 
-  showDay(index, selected) {
+  showDay(index, key, selected) {
     const state = this.state;
     const week = Math.floor(index / 7);
+    const date = state.start + index;
     const current = plan.today() - state.start;
-    const advice = plan.advice(state, index);
+    const log = state.log[date] || {};
+    const slot = key || plan.pickSlot(date, log, index === current ? new Date().getHours() : 0);
+    const sessions = plan.slots(date).map(entry => {
+      const item = log[entry.key];
+      return {
+        key: entry.key, label: plan.SLOT_NAMES[entry.key],
+        name: plan.NAMES[item ? item.type : entry.type], done: !!item, type: entry.type
+      };
+    });
+    const advice = plan.advice(state, date, sessions.find(x => x.key === slot).type);
     const mode = selected === undefined ? advice.mode : selected;
-    const course = plan.course(index, mode);
-    const levels = plan.MODES.map((name, i) => name + ' · ' + plan.course(index, i).minutes);
+    const course = plan.course(state.start, date, slot, mode);
+    const levels = plan.MODES.map((name, i) => name + ' · ' + plan.course(state.start, date, slot, i).minutes);
+    const active = state.active;
+    const pending = active && plan.course(state.start, active.date, active.slot, active.mode);
     this.setData({
       ...plan.summary(state, week),
-      ready: true, index, week, course, mode, levels, current,
-      item: state.log[state.start + index] || null,
-      stopped: state.stopped, tip: advice.tip
+      ready: true, index, week, course, mode, levels, current, slot, sessions,
+      item: log[slot] || null, stopped: state.stopped, tip: advice.tip,
+      pending: pending ? plan.label(active.date) + ' · ' + pending.title : ''
     }, () => charts.rings(this));
+  },
+
+  pickSession(e) {
+    this.showDay(this.data.index, e.currentTarget.dataset.slot);
+  },
+
+  recover() {
+    wx.navigateTo({ url: '../session/index?recover=1' });
+  },
+
+  discard() {
+    wx.showModal({
+      title: '放弃这次训练？', content: '该时段不会自动打卡，其他记录不受影响。',
+      success: res => {
+        if (res.confirm && store.save({ ...this.state, active: null })) this.onShow();
+      }
+    });
   },
 
   pickDay(e) {
@@ -43,14 +72,14 @@ Page({
   },
 
   changeMode(e) {
-    this.showDay(this.data.index, Number(e.currentTarget.dataset.index));
+    this.showDay(this.data.index, this.data.slot, Number(e.currentTarget.dataset.index));
   },
 
   openSession(e) {
     const { index, mode } = this.data;
     const date = this.state.start + index;
     const manual = e.currentTarget.dataset.manual === 'yes';
-    wx.navigateTo({ url: '../session/index?date=' + date + '&mode=' + mode + '&manual=' + (manual ? 1 : 0) });
+    wx.navigateTo({ url: '../session/index?date=' + date + '&slot=' + this.data.slot + '&mode=' + mode + '&manual=' + (manual ? 1 : 0) });
   },
 
   openRecords() {
@@ -59,8 +88,11 @@ Page({
 
   rest() {
     const date = this.state.start + this.data.index;
-    if (date > plan.today() || this.state.log[date]) return;
-    const next = { ...this.state, log: { ...this.state.log, [date]: { type: 'rest', title: '休息', minutes: 0 } } };
+    const slot = this.data.slot;
+    const log = this.state.log[date] || {};
+    if (date > plan.today() || log[slot] || this.state.active) return;
+    const rest = { type: 'rest', title: '休息', minutes: 0 };
+    const next = { ...this.state, log: { ...this.state.log, [date]: { ...log, [slot]: rest } } };
     if (store.save(next)) {
       this.state = next;
       this.showDay(this.data.index);
@@ -82,7 +114,7 @@ Page({
         }
         if (store.save(next)) {
           this.state = next;
-          this.showDay(reset ? 0 : this.data.index, 0);
+          this.showDay(reset ? 0 : this.data.index, null, reset ? 1 : 0);
         }
       }
     });

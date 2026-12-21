@@ -27,6 +27,6 @@ page { background: #080809; color: #fafafa; font-size: 30rpx; line-height: 1.5; 
 .pink { color: #ff769c; }
 .hero { position: relative; overflow: hidden; height: 428rpx; border-radius: 42rpx; background: #222; }
 .photo { position: absolute; width: 200%; left: 0; top: -42rpx; }
-.photo.strength { left: -100%; top: -78rpx; }
+.photo.strength, .photo.cardio, .photo.mobility { left: -100%; top: -78rpx; }
 .shade { position: absolute; width: 100%; height: 100%; background: linear-gradient(0deg, rgba(0,0,0,.9), transparent 65%); }
 .hero-copy { position: absolute; left: 30rpx; right: 25rpx; bottom: 28rpx; font-size: 26rpx; text-shadow: 0 2rpx 12rpx #161616; }

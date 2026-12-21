@@ -1,4 +1,4 @@
-const { today, label, MODES } = require('../../plan');
+const { today, label, MODES, SLOT_NAMES } = require('../../plan');
 const store = require('../../store');
 const charts = require('../../charts');
 
@@ -25,9 +25,16 @@ Page({
     const all = Object.keys(state.weights).map(Number).sort((a, b) => a - b)
       .map(day => ({ day, date: label(day), kg: state.weights[day] }));
     const points = all.filter(x => x.day > now - 28 && x.day <= now);
-    const history = Object.keys(state.log).map(Number).sort((a, b) => b - a).map(day => {
-      const item = state.log[day];
-      return { ...item, day, date: label(day), level: MODES[item.mode] || '' };
+    const history = [];
+    Object.keys(state.log).map(Number).sort((a, b) => b - a).forEach(day => {
+      for (const slot of ['evening', 'lunch', 'indoor']) {
+        const item = state.log[day][slot];
+        if (!item) continue;
+        history.push({
+          ...item, day, date: label(day), slot, id: day + '-' + slot,
+          when: item.legacy ? '旧版' : SLOT_NAMES[slot], level: MODES[item.mode] || ''
+        });
+      }
     });
     this.setData({
       points, history, input: '', current: state.weights[now] || '',
@@ -60,7 +67,7 @@ Page({
   },
 
   remove(e) {
-    const { kind, day } = e.currentTarget.dataset;
+    const { kind, day, slot } = e.currentTarget.dataset;
     if (kind !== 'log' && kind !== 'weights') return;
     wx.showModal({
       title: '删除这条记录？',
@@ -69,7 +76,13 @@ Page({
         if (!res.confirm) return;
         const state = store.load();
         if (!state) return;
-        delete state[kind][day];
+        if (kind === 'log') {
+          if (!state.log[day] || !SLOT_NAMES[slot]) return;
+          delete state.log[day][slot];
+          if (!Object.keys(state.log[day]).length) delete state.log[day];
+        } else {
+          delete state.weights[day];
+        }
         if (store.save(state)) this.refresh(state);
       }
     });

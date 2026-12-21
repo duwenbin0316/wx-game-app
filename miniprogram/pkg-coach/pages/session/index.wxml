@@ -4,11 +4,12 @@
       <image class="photo {{course.type}}" mode="widthFix" src="../../workouts.jpg" />
       <view class="shade"></view>
       <view class="hero-copy">
-        <view class="tag">{{level}} · {{course.minutes}} 分钟</view>
+        <view class="tag">{{course.when}} · {{level}} · {{course.minutes}} 分钟</view>
         <view class="heading">{{course.title}}</view>
       </view>
     </view>
     <view class="copy">{{course.hint}}</view>
+    <view wx:if="{{!preview}}" class="action primary" hover-class="pressed" bindtap="start">开始计时</view>
     <view class="panel">
       <view class="step" wx:for="{{course.steps}}" wx:key="id">
         <view class="row"><view class="strong">{{item.title}}</view><view class="tag">{{item.seconds}} 秒</view></view>
@@ -37,17 +38,17 @@
       <view class="action half" bindtap="early">提前结束</view>
       <view class="action half pink" bindtap="stop">身体不适，停止</view>
     </view>
-    <view class="small">离开页面或锁屏会暂停。请保持页面开启，切换动作时有轻震提示。</view>
+    <view class="small">切到后台或锁屏仍计时，回到前台会同步进度。后台不保证震动提醒，想停下请点暂停。</view>
   </block>
   <block wx:elif="{{stage === 'feedback'}}">
     <view class="tag">{{course.title}} · {{level}}</view>
-    <view class="heading">今天感觉如何？</view>
+    <view class="heading">这次感觉如何？</view>
     <view class="panel row">
       <view>实际运动时间</view>
       <input class="entry" type="number" maxlength="3" placeholder="分钟" bindinput="onInput" value="{{minutes}}" />
       <view>分钟</view>
     </view>
-    <view class="copy">按实际完成的整分钟数记录。未满一分钟可返回并选择休息。</view>
+    <view class="copy">请核对实际运动时间，扣掉中途没有运动的部分。未满一分钟可返回并选择休息。</view>
     <view wx:for="{{feelings}}" wx:key="*this" class="action" hover-class="pressed" data-index="{{index}}" bindtap="record">{{item}}</view>
     <view class="action pink" bindtap="stop">身体不适，暂停计划</view>
     <view class="action" bindtap="back">放弃记录</view>
