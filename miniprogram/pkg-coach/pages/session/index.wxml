@@ -8,7 +8,7 @@
         <view class="heading">{{course.title}}</view>
       </view>
     </view>
-    <view class="copy">{{course.type === 'walk' ? '平路走，保持能说完整句话的速度。过街注意安全。' : '只做一轮。按次数完成，剩余时间休息，不赶速度。'}}</view>
+    <view class="copy">{{course.hint}}</view>
     <view class="panel">
       <view class="step" wx:for="{{course.steps}}" wx:key="id">
         <view class="row"><view class="strong">{{item.title}}</view><view class="tag">{{item.seconds}} 秒</view></view>

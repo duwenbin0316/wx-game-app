@@ -59,9 +59,10 @@ test('28 天 3 档时长、组间休息、每周目标和计时边界一致', ()
     assert.equal(days.length, 7);
     assert.equal(days.filter(d => d.type === 'strength').length, rings[2].goal);
     assert.equal(days.filter(d => d.type === 'walk').length, 3);
+    assert.equal(days.filter(d => d.type === 'mobility').length, w < 2 ? 3 : 2);
     for (const { index, type } of days) {
       const lengths = type === 'walk' ? [4, [8, 10, 10, 12][w], [12, 12, 14, 16][w]] :
-        type === 'strength' ? [4, 8, 10] : [0, 0, 0];
+        type === 'strength' ? [4, 8, 10] : [4, 6, 8];
       lengths.forEach((minutes, mode) => {
         const course = plan.course(index, mode);
         assert.equal(course.minutes, minutes);
@@ -222,4 +223,35 @@ test('存储写入失败不显示成功，下一轮保留已完成的历史', ()
   home.rest();
   assert.equal(home.data.item, null);
   assert.equal(store.load().log[plan.today()], undefined);
+});
+
+test('原休息日可跟练舒展，反馈独立，保留旧休息打卡', () => {
+  setup();
+  const state = store.load();
+  state.start -= 3;
+  state.log[state.start + 1] = { type: 'rest', title: '休息', minutes: 0 };
+  store.save(state);
+  const home = page('index');
+  home.onShow();
+  assert.equal(home.data.days[1].name, '休息');
+  assert.equal(home.data.days[3].name, '舒展');
+  assert.equal(home.data.course.minutes, 6);
+  const session = page('session');
+  session.onLoad({ date: plan.today(), mode: 1 });
+  session.start();
+  try {
+    assert.equal(session.data.stage, 'running');
+    assert.equal(session.data.step.title, '原地踏步');
+    session.origin -= 360000;
+    session.tick();
+    session.record(event({ index: 2 }));
+  } finally {
+    session.onUnload();
+  }
+  home.onShow();
+  assert.deepEqual(home.data.rings.map(x => x.value), [2, 0, 0]);
+  assert.equal(home.data.item.type, 'mobility');
+  assert.equal(plan.advice(store.load(), 6).mode, 0);
+  assert.equal(plan.advice(store.load(), 4).mode, 1);
+  assert.equal(plan.advice(store.load(), 5).mode, 1);
 });

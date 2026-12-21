@@ -34,19 +34,14 @@
     <view class="copy">{{item.feel || '今天留给恢复，不用补练。'}}</view>
     <view class="action" bindtap="openRecords">查看记录</view>
   </view>
-  <view class="panel" wx:elif="{{course.type === 'rest'}}">
-    <view class="title">恢复日</view>
-    <view class="copy">正常下楼吃午饭，接水时走动一两分钟。今晚早点休息。</view>
-    <view wx:if="{{index <= current}}" class="action primary" bindtap="rest">记录休息日</view>
-  </view>
   <block wx:else>
     <view class="hero">
       <image class="photo {{course.type}}" mode="widthFix" src="../../workouts.jpg" />
       <view class="shade"></view>
       <view class="hero-copy">
-        <view>{{index === current ? '今天' : '第 ' + (index + 1) + ' 天'}} · {{course.type === 'walk' ? '午饭后' : '居家'}}</view>
+        <view>{{index === current ? '今天' : '第 ' + (index + 1) + ' 天'}} · {{course.when}}</view>
         <view class="heading">{{course.title}}</view>
-        <view>{{course.minutes}} 分钟 · {{course.type === 'walk' ? '平地步行' : '椅子和瑜伽垫'}}</view>
+        <view>{{course.minutes}} 分钟 · {{course.equipment}}</view>
       </view>
     </view>
     <view class="switch levels">

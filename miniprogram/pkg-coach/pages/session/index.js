@@ -13,7 +13,7 @@ Page({
     if (!state) return this.setData({ stage: 'error' });
     const index = date - state.start;
     if (!Number.isInteger(index) || index < 0 || index > 27 || !plan.MODES[mode] ||
-        plan.activity(index) === 'rest' || state.stopped || state.log[date]) {
+        state.stopped || state.log[date]) {
       wx.navigateBack();
       return;
     }

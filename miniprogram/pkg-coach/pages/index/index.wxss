@@ -8,6 +8,7 @@
 .date { width: 13.7%; padding: 10rpx 0; text-align: center; font-size: 22rpx; color: #aaaab1; }
 .day-num { width: 51rpx; line-height: 51rpx; border: 4rpx solid #727279; border-radius: 50%; margin: 6rpx auto; color: white; font-weight: 650; font-size: 25rpx; }
 .walk .day-num { border-color: #bbf938; }
+.mobility .day-num { border-color: #bcadff; }
 .strength .day-num { border-color: #49dcff; }
 .active { background: #28282d; border-radius: 28rpx; color: #fff; }
 .rings { width: 150rpx; height: 150rpx; }
