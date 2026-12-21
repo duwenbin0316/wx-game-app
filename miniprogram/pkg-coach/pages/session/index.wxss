@@ -1,9 +1,23 @@
 @import "../../common.wxss";
 .tall { height: 546rpx; }
 .tall .photo { top: -24rpx; }
-.step { border-bottom: 1rpx solid #343438; padding: 18rpx 0; }
+.guide { padding-top: 20rpx; }
+.steps { padding: 0 22rpx; margin-top: 16rpx; }
+.step { border-bottom: 1rpx solid #343438; padding: 26rpx 0; }
 .step:last-child { border-bottom: 0; }
+.thumb { width: 178rpx; height: 98rpx; margin-right: 18rpx; flex-shrink: 0; }
+.instruction { flex: 1; }
+.instruction .small { padding-top: 6rpx; }
+.seconds { white-space: nowrap; margin-left: 8rpx; }
+.overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.8); }
+.example { width: 90%; max-width: 682rpx; box-sizing: border-box; }
+.example .action { margin-bottom: 0; }
+.demo { display: block; width: 100%; height: 366rpx; max-height: 32vh; margin: 20rpx auto 10rpx; background: #1a1a1d; border-radius: 36rpx; }
 .center { text-align: center; padding: 32rpx 0; }
+.running { padding: 0; }
+.running .copy { padding: 8rpx 0 18rpx; }
+.up-next { display: flex; align-items: center; justify-content: center; min-height: 64rpx; }
+.next-thumb { width: 108rpx; height: 60rpx; margin-right: 16rpx; border-radius: 12rpx; background: #1a1a1d; }
 .center .heading { font-size: 50rpx; padding-top: 10rpx; }
 .clock { font-size: 152rpx; font-weight: 650; line-height: 1.16; letter-spacing: -5rpx; font-variant-numeric: tabular-nums; }
 .clock .title { letter-spacing: 0; }

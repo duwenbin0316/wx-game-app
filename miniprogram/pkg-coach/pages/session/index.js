@@ -3,7 +3,7 @@ const store = require('../../store');
 
 Page({
   data: {
-    stage: 'loading', feelings: plan.FEELINGS, paused: false, minutes: ''
+    stage: 'loading', feelings: plan.FEELINGS, paused: false, minutes: '', example: null
   },
 
   onLoad(options) {
@@ -46,6 +46,14 @@ Page({
     const { date, slot, mode, stage, paused, minutes } = this.data;
     state.active = { date, slot, mode, stage, paused, minutes, origin: this.origin, elapsed: this.elapsed };
     store.save(state);
+  },
+
+  showExample(e) {
+    this.setData({ example: this.data.course.steps[e.currentTarget.dataset.index] });
+  },
+
+  closeExample() {
+    this.setData({ example: null });
   },
 
   start() {

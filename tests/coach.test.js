@@ -103,6 +103,33 @@ test('任意星期开始均按实际工作日分两段，周末为室内整课',
   }
 });
 
+test('所有课程的每个计时段都有本地动作图，预览可放大和关闭', t => {
+  startMonday(t);
+  const sessionDir = path.join(__dirname, '../miniprogram/pkg-coach/pages/session');
+  const images = new Set();
+  for (let date = monday; date < monday + 28; date++) {
+    for (const { key } of plan.slots(date)) {
+      for (const mode of [0, 1, 2]) {
+        for (const step of plan.course(monday, date, key, mode).steps) {
+          assert.match(step.image, /^\.\.\/\.\.\/moves\/[a-z-]+\.png$/, step.title);
+          images.add(step.image);
+        }
+      }
+    }
+  }
+  for (const image of images) {
+    const png = fs.readFileSync(path.join(sessionDir, image));
+    assert.equal(png.toString('ascii', 1, 4), 'PNG', image);
+  }
+  const session = page('session');
+  session.onLoad({ date: monday, slot: 'evening', mode: 1 });
+  session.showExample(event({ index: 1 }));
+  assert.equal(session.data.example.image, '../../moves/sit-stand.png');
+  session.closeExample();
+  assert.equal(session.data.example, null);
+  assert.equal(session.data.stage, 'detail');
+});
+
 test('反馈只对同类生效，只有足量两次轻松才提示进阶', () => {
   const state = { start: monday, log: {} };
   const easy = { type: 'walk', mode: 1, minutes: 12, goal: 12, feel: '轻松' };
@@ -180,12 +207,14 @@ test('后台计入进度，自动跨段，到点只进入待确认，不虚报�
   s.onLoad({ date: monday, slot: 'lunch', mode: 1 });
   s.start();
   try {
+    assert.equal(s.data.step.image, '../../moves/stroll.png');
     s.onHide();
     assert.equal(s.timer, undefined);
     assert.equal(s.data.paused, false);
     now += 125000;
     s.onShow();
     assert.equal(s.data.step.title, '稳步走');
+    assert.equal(s.data.step.image, '../../moves/walk.png');
     assert.equal(s.data.clock, '07:55');
     s.onHide();
     now += 600000;

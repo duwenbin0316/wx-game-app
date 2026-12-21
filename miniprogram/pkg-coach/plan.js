@@ -34,83 +34,83 @@ function pickSlot(date, log, hour) {
   return hour >= 17 ? 'evening' : 'lunch';
 }
 
-function segment(title, hint, seconds = 60) {
-  return { title, hint, seconds };
+function segment(move, title, hint, seconds = 60) {
+  return { title, hint, seconds, image: '../../moves/' + move + '.png' };
 }
 
 function walk(week, mode) {
   if (!mode) return [
-    segment('慢走热身', '双肩放松，步子小一点。'),
-    segment('自然走', '保持呼吸轻松。', 120),
-    segment('放慢脚步', '停稳后再看手机。')
+    segment('stroll', '慢走热身', '双肩放松，步子小一点。'),
+    segment('walk', '自然走', '保持呼吸轻松。', 120),
+    segment('slow', '放慢脚步', '停稳后再看手机。')
   ];
-  const steps = [segment('慢走热身', '先走平路，肩膀放松，逐渐加快脚步。', 120)];
+  const steps = [segment('stroll', '慢走热身', '先走平路，肩膀放松，逐渐加快脚步。', 120)];
   if (mode === 2) {
     for (let i = 0; i < 4 + week; i++) {
-      steps.push(segment('快走 · 第 ' + (i + 1) + ' 轮', '加快步频，不跑不冲刺，仍能说完整句话。', 120));
-      steps.push(segment('缓走恢复', '恢复呼吸，感觉累就继续慢走。'));
+      steps.push(segment('brisk', '快走 · 第 ' + (i + 1) + ' 轮', '加快步频，不跑不冲刺，仍能说完整句话。', 120));
+      steps.push(segment('slow', '缓走恢复', '恢复呼吸，感觉累就继续慢走。'));
     }
   } else {
-    steps.push(segment('稳步走', '比平时散步稍快，能说话、唱歌有点费力。', [8, 11, 14, 16][week] * 60));
+    steps.push(segment('walk', '稳步走', '比平时散步稍快，能说话、唱歌有点费力。', [8, 11, 14, 16][week] * 60));
   }
-  return steps.concat(segment('放慢脚步', '逐渐减速，停稳再操作手机。', 120));
+  return steps.concat(segment('slow', '放慢脚步', '逐渐减速，停稳再操作手机。', 120));
 }
 
 function mobility(mode) {
   const seconds = [40, 60, 80][mode];
   return [
-    segment('原地踏步', '在桌旁留出空间，小步走动，放松双肩。', seconds),
-    segment('肩部绕环', '双臂自然下垂，肩膀缓慢向后绕小圈，累了就停。', seconds / 2),
-    segment('肩胛后收', '双肘自然弯曲，轻轻向后收肩胛再放松，不耸肩。', seconds / 2),
-    segment('左右点步', '左右脚轮流向侧面轻点，步幅舒适即可。', seconds),
-    segment('脚踝活动', '坐稳，双脚轮流勾脚尖、放平，不用力绷脚。', seconds),
-    segment('坐姿转身', '坐直，双手搭肩，左右交替小幅转动上身，保持自然呼吸。', seconds),
-    segment('轻松走动', '缓慢起身，走一小圈，让肩膀和手臂自然放松。', seconds)
+    segment('march', '原地踏步', '在桌旁留出空间，小步走动，放松双肩。', seconds),
+    segment('circle', '肩部绕环', '双臂自然下垂，肩膀缓慢向后绕小圈，累了就停。', seconds / 2),
+    segment('squeeze', '肩胛后收', '双肘自然弯曲，轻轻向后收肩胛再放松，不耸肩。', seconds / 2),
+    segment('tap-side', '左右点步', '左右脚轮流向侧面轻点，步幅舒适即可。', seconds),
+    segment('ankle', '脚踝活动', '坐稳，双脚轮流勾脚尖、放平，不用力绷脚。', seconds),
+    segment('twist', '坐姿转身', '坐直，双手搭肩，左右交替小幅转动上身，保持自然呼吸。', seconds),
+    segment('stroll', '轻松走动', '缓慢起身，走一小圈，让肩膀和手臂自然放松。', seconds)
   ];
 }
 
 function cardio(week, mode, weekend) {
   const moves = [
-    ['踏步摆臂', '躯干直立，放松肩膀，双脚交替轻落地。'],
-    ['左右并步', '双膝微屈，向侧面迈步，再并脚。不跳跃。'],
-    ['交替提膝', '膝盖抬到舒服高度，另一侧手自然向前。'],
-    ['后撤点地', '双脚交替向后点地，保持重心平稳。']
+    ['swing', '踏步摆臂', '躯干直立，放松肩膀，双脚交替轻落地。'],
+    ['side-step', '左右并步', '双膝微屈，向侧面迈步，再并脚。不跳跃。'],
+    ['knee', '交替提膝', '膝盖抬到舒服高度，另一侧手自然向前。'],
+    ['tap-back', '后撤点地', '双脚交替向后点地，保持重心平稳。']
   ];
   const blocks = mode === 0 ? 2 : (weekend ? 12 : 6) + week * 2 + (mode === 2 ? 2 : 0);
   const work = [30, 40, 45][mode];
   const warm = mode === 0 ? 60 : 120;
-  const steps = [segment('慢速踏步', '清空脚下空间，先轻松走动。', warm)];
+  const steps = [segment('march', '慢速踏步', '清空脚下空间，先轻松走动。', warm)];
   for (let i = 0; i < blocks; i++) {
-    const [title, hint] = moves[i % moves.length];
-    steps.push(segment(title, hint, work), segment('慢步恢复', '慢下来，不憋气。', 60 - work));
+    const [move, title, hint] = moves[i % moves.length];
+    steps.push(segment(move, title, hint, work), segment('slow', '慢步恢复', '慢下来，不憋气。', 60 - work));
   }
-  return steps.concat(segment('放松慢走', '慢慢减速，让呼吸恢复平稳。', warm));
+  return steps.concat(segment('slow', '放松慢走', '慢慢减速，让呼吸恢复平稳。', warm));
 }
 
 function strength(week, mode, day) {
   const reps = mode === 0 ? 4 : 6 + week + (mode === 2 ? 2 : 0);
-  const squat = ['椅子坐站', '椅子靠墙，臀部向后，缓慢坐下再站起。'];
-  const push = ['斜板俯卧撑', '双手撑墙，身体保持直线。轻松时可改扶稳固的高台，缓慢屈肘再推回。'];
-  const hinge = ['站姿髋折叠', '膝微屈，背部平直，臀部向后推，再收臀站直。'];
-  const upper = ['站姿 W 夹背', '屈肘呈 W 形，肩胛向后下方收紧两秒，再慢慢松开。'];
-  const bridge = ['臀桥', '仰卧屈膝，脚掌踩实，缓慢抬臀，不顶腰。'];
-  const core = ['四点跪姿伸腿', '手膝撑垫，交替向后伸直一腿，收紧腹部，骨盆保持水平。左右合计。'];
-  const calf = ['扶椅提踵', '轻扶稳固椅背，慢慢抬起脚跟，再落地。'];
+  const squat = ['sit-stand', '椅子坐站', '椅子靠墙，臀部向后，缓慢坐下再站起。'];
+  const push = ['wall-push', '斜板俯卧撑', '双手撑墙，身体保持直线。轻松时可改扶稳固的高台，缓慢屈肘再推回。'];
+  const hinge = ['hinge', '站姿髋折叠', '膝微屈，背部平直，臀部向后推，再收臀站直。'];
+  const upper = ['w-raise', '站姿 W 夹背', '屈肘呈 W 形，肩胛向后下方收紧两秒，再慢慢松开。'];
+  const bridge = ['bridge', '臀桥', '仰卧屈膝，脚掌踩实，缓慢抬臀，不顶腰。'];
+  const core = ['extend', '四点跪姿伸腿', '手膝撑垫，交替向后伸直一腿，收紧腹部，骨盆保持水平。左右合计。'];
+  const calf = ['calf', '扶椅提踵', '轻扶稳固椅背，慢慢抬起脚跟，再落地。'];
   const moves = day === 6 ? [squat, push, hinge, upper, bridge] :
     day === 4 ? [hinge, push, upper, core] : [squat, push, upper, bridge];
   if (week >= 2) moves.splice(2, 0, calf);
   if (!mode) moves.splice(2);
   const rounds = [1, 2, 3][mode];
   const warm = mode === 0 ? 60 : 120;
-  const steps = [segment('原地慢走', '收好杂物，铺稳瑜伽垫，先活动肩膀和髋部。', warm)];
+  const steps = [segment('march', '原地慢走', '收好杂物，铺稳瑜伽垫，先活动肩膀和髋部。', warm)];
   for (let i = 1; i <= rounds; i++) {
-    for (const [name, hint] of moves) {
-      steps.push(segment(name + ' × ' + reps, '第 ' + i + ' 轮 · ' + hint, 40));
-      steps.push(segment('恢复与换动作', '起身或换位要慢，休息不够请手动暂停。', 20));
+    for (const [move, name, hint] of moves) {
+      steps.push(segment(move, name + ' × ' + reps, '第 ' + i + ' 轮 · ' + hint, 40));
+      steps.push(segment('rest', '恢复与换动作', '起身或换位要慢，休息不够请手动暂停。', 20));
     }
-    if (i < rounds) steps.push(segment('轮间休息', '恢复呼吸，下一轮保持动作质量。'));
+    if (i < rounds) steps.push(segment('rest', '轮间休息', '恢复呼吸，下一轮保持动作质量。'));
   }
-  return steps.concat(segment('放松慢走', '慢慢起身，轻松走动，放松肩背和双腿。', warm));
+  return steps.concat(segment('slow', '放松慢走', '慢慢起身，轻松走动，放松肩背和双腿。', warm));
 }
 
 function course(start, date, key, mode) {
