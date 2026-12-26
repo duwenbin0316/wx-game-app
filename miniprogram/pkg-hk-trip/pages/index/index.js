@@ -42,6 +42,7 @@ Page({
     next: null,
     moment: null,
     syncStatus: '',
+    syncIssue: false,
     canInvite: false,
     hasRoom: false,
 
@@ -70,7 +71,6 @@ Page({
     budgetItems: BUDGET_ITEMS,
 
     checklist: DEFAULT_CHECKLIST,
-    dayChecks: [],
     doneCount: 0,
     totalStepsDone: 0,
     totalStepsAll: 0,
@@ -94,11 +94,18 @@ Page({
     this._initCustomNav();
     const params = options || {};
     this._restoreJourney(params);
+    if (wx.onNetworkStatusChange && wx.offNetworkStatusChange) {
+      this._onNetworkChange = ({ isConnected }) => {
+        if (isConnected && this._visible) this._syncJourney();
+      };
+      wx.onNetworkStatusChange(this._onNetworkChange);
+    }
     const tab = TABS.some(t => t.id === params.tab) ? params.tab : clock().liveDayId || 'overview';
     this._renderPlan(tab);
   },
 
   onShow() {
+    this._visible = true;
     if (this._music) this._music.show();
     this._refreshClock();
     this._syncJourney();
@@ -110,6 +117,7 @@ Page({
   },
 
   onHide() {
+    this._visible = false;
     if (this._music) this._music.hide();
     this._stopFireworks();
     clearInterval(this._poll);
@@ -120,6 +128,7 @@ Page({
   onUnload() {
     if (this._music) this._music.destroy();
     this._disposed = true;
+    if (this._onNetworkChange) wx.offNetworkStatusChange(this._onNetworkChange);
     this._stopFireworks();
     clearInterval(this._poll);
     clearTimeout(this._editTimer);
@@ -171,7 +180,6 @@ Page({
       totalStepsDone: days.reduce((total, day) => total + day.doneCount, 0),
       totalStepsAll: days.reduce((total, day) => total + day.totalCount, 0),
       checklist,
-      dayChecks: checklist.filter(item => item.dayId === activeTab),
       doneCount: checklist.filter(item => item.done).length,
       selectedNyeId: spot.id,
       selectedNyeSpot: spot,

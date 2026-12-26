@@ -132,21 +132,23 @@ test('每日页默认带路线，打卡保留当前视野，换日或换方案�
     }
   }
   page._switchTab('d1');
-  assert.deepEqual(page.data.dayChecks.map(item => item.id), ['petBoarding']);
-  assert.equal(page.data.dayChecks[0].done, false);
+  assert.equal(page.data.currentDay.items[0].id, 'petBoarding');
+  assert.equal(page.data.currentDay.items[1].id, 'd1-1');
+  assert.equal(page.data.currentDay.items[0].done, false);
   page._persistJourney = () => {};
   const event = { currentTarget: { dataset: { id: 'petBoarding' } } };
-  page.onToggleCheck(event);
-  assert.equal(page.data.dayChecks[0].done, true);
+  page.onToggleStep(event);
+  assert.equal(page.data.currentDay.items[0].done, true);
+  assert.equal(page.data.currentDay.doneCount, 2);
   page._switchTab('d2');
-  assert.deepEqual(page.data.dayChecks, []);
+  assert.ok(!page.data.currentDay.items.some(item => item.id === 'petBoarding'));
   page._switchTab('tips');
   assert.equal(page.data.route, null);
   assert.equal(page.data.checklist.find(item => item.id === 'petBoarding').done, true);
   assert.equal(page.data.doneCount, 1);
   page.onToggleCheck(event);
   page._switchTab('d1');
-  assert.equal(page.data.dayChecks[0].done, false);
+  assert.equal(page.data.currentDay.items[0].done, false);
   assert.equal(page.data.doneCount, 0);
 });
 
@@ -212,4 +214,159 @@ test('一次性邀请、拒绝第三人、并发合并、撤销、解散', async
   assert.equal(state['d4-4b'], true);
   assert.equal((await request(peer, 'leave')).success, true);
   assert.equal((await request('owner', 'read')).ended, true);
+});
+
+test('首日按出发时间切换寄养、机场和航班提醒，不给寄养虚构时间或地图点', () => {
+  const day = plan.buildDays('peakFirst', 'harbour', {})[0];
+  const at = minutes => plan.nextStop(day, { liveDayId: 'd1', minutes });
+  const departure = 12 * 60 + 15;
+  assert.equal(at(departure - 1).item.id, 'petBoarding');
+  assert.equal(at(departure - 1).label, '行前待办');
+  assert.equal(at(departure).item.id, 'd1-1');
+  assert.equal(at(departure + 1).item.id, 'd1-2');
+  assert.equal(plan.flights.out.time, '15:55');
+  day.items[0].done = true;
+  assert.equal(at(departure - 1).label, '距计划时间 1 分钟');
+  day.items.forEach(item => { item.done = item.id !== 'petBoarding'; });
+  assert.equal(at(1380).item.id, 'petBoarding');
+  day.items[0].done = true;
+  assert.equal(at(1380).complete, true);
+});
+
+function companionPage(t, callFunction) {
+  const previous = global.wx;
+  t.after(() => {
+    if (previous) global.wx = previous;
+    else delete global.wx;
+  });
+  let stored;
+  const messages = [];
+  global.wx = {
+    cloud: { callFunction },
+    getStorageSync: key => key === 'hk_trip_journey_v2' ? structuredClone(stored) : null,
+    setStorageSync: (key, value) => { stored = structuredClone(value); },
+    showLoading() {}, hideLoading() {},
+    showModal({ content }) { messages.push(content); }
+  };
+  const page = {
+    ...require('../miniprogram/pkg-hk-trip/pages/index/companion'),
+    messages, data: {},
+    setData(patch) { Object.assign(this.data, patch); },
+    _renderPlan() {}
+  };
+  page._restoreJourney({});
+  t.after(() => clearTimeout(page._editTimer));
+  return page;
+}
+
+test('旧云端拒绝寄养时仍可创建、配对、互相打卡，升级后补传撤销操作', async t => {
+  const db = memoryDb();
+  let legacy = true;
+  const calls = [];
+  const page = companionPage(t, async ({ data }) => {
+    calls.push(data.action);
+    if (legacy && data.patch && 'petBoarding' in data.patch) {
+      return { result: { success: false, errMsg: '行程数据无效' } };
+    }
+    return { result: await journey(db, 'owner', data) };
+  });
+  page._editJourney('petBoarding', true);
+  await page._pairAction('create', '', { patch: page._session.state });
+  const { room, token } = page._session;
+  assert.ok(page.data.canInvite);
+  assert.deepEqual(page._session.pending, { petBoarding: true });
+  const peer = (action, patch) => journey(db, 'peer', { action, room, token, patch });
+  assert.ok((await peer('join')).success);
+  page._restoreJourney({});
+  page._editJourney('pass', true);
+  await page._syncJourney(true);
+  assert.equal((await peer('read')).data.state.pass, true);
+  assert.equal(page._session.paired, true);
+  assert.equal(page._session.state.petBoarding, true);
+  assert.deepEqual(page._session.pending, { petBoarding: true });
+  assert.match(page.data.syncStatus, /寄养待同步/);
+  await peer('edit', { 'd1-2': true });
+  calls.length = 0;
+  await page._syncJourney();
+  assert.deepEqual(calls, ['read']);
+  assert.equal(page._session.state['d1-2'], true);
+  page._editJourney('petBoarding', false);
+  await page._syncJourney();
+  assert.deepEqual(page._session.pending, { petBoarding: false });
+  legacy = false;
+  await page.onPairStatus();
+  assert.equal((await peer('read')).data.state.petBoarding, false);
+  assert.deepEqual(page._session.pending, {});
+  assert.equal(page.data.syncStatus, '双人同行 · 已连接');
+  assert.equal(page._session.room, room);
+  await peer('leave');
+  await page._syncJourney();
+  assert.equal(page.data.hasRoom, false);
+  assert.equal(page._session.state.pass, true);
+});
+
+test('断网保留房间和本机修改，手动重试不解散同行，传输中再次编辑不被回包覆盖', async t => {
+  const db = memoryDb();
+  let offline = false;
+  const page = companionPage(t, async ({ data }) => {
+    if (offline) throw { errCode: -1 };
+    return { result: await journey(db, 'owner', data) };
+  });
+  await page._pairAction('create', '', { patch: page._session.state });
+  const { room, token } = page._session;
+  await journey(db, 'peer', { action: 'join', room, token });
+  offline = true;
+  page._editJourney('petBoarding', true);
+  await page._syncJourney();
+  assert.match(page.data.syncStatus, /连接中断/);
+  await page.onPairStatus();
+  assert.match(page.messages.at(-1), /自动重试/);
+  assert.equal(page._session.room, room);
+  page._restoreJourney({});
+  assert.deepEqual(page._session.pending, { petBoarding: true });
+  offline = false;
+  const syncing = page._syncJourney();
+  page._editJourney('petBoarding', false);
+  await syncing;
+  assert.deepEqual(page._session.pending, { petBoarding: false });
+  assert.equal(page._session.state.petBoarding, false);
+  await page._syncJourney();
+  assert.equal(page.data.syncStatus, '双人同行 · 已连接');
+  const result = await journey(db, 'peer', { action: 'read', room });
+  assert.equal(result.data.state.petBoarding, false);
+});
+
+test('网络恢复时只唤醒前台行程，离开页面移除监听', t => {
+  const file = require.resolve('../miniprogram/pkg-hk-trip/pages/index/index');
+  let page, listener;
+  global.Page = config => { page = config; };
+  global.wx = {
+    onNetworkStatusChange(callback) { listener = callback; },
+    offNetworkStatusChange(callback) { assert.equal(callback, listener); listener = null; }
+  };
+  t.after(() => {
+    if (page) page.onUnload();
+    delete global.wx;
+    delete global.Page;
+    delete require.cache[file];
+  });
+  delete require.cache[file];
+  require(file);
+  let syncs = 0;
+  page.setData = patch => Object.assign(page.data, patch);
+  page._initCustomNav = () => {};
+  page._restoreJourney = () => { page._session = { state: { day4Mode: 'peakFirst' }, pending: {} }; };
+  page._syncJourney = () => { syncs++; };
+  page.onLoad({});
+  page.onShow();
+  listener({ isConnected: false });
+  assert.equal(syncs, 1);
+  listener({ isConnected: true });
+  assert.equal(syncs, 2);
+  page.onHide();
+  listener({ isConnected: true });
+  assert.equal(syncs, 2);
+  page.onUnload();
+  assert.equal(listener, null);
+  page = null;
 });

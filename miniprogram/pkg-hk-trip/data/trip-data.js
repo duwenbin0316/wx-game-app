@@ -280,6 +280,16 @@ const DAY4_EVENING = {
   ]
 };
 
+const PET_BOARDING = {
+  id: 'petBoarding',
+  time: '出发前',
+  beforeDeparture: true,
+  title: '送啾咪去宠物店寄养',
+  tag: '寄养',
+  tagType: 'green',
+  desc: '提前确认到店时间，带好啾咪的口粮和日用品。交接时留下联系方式，给去机场留足时间。'
+};
+
 const DAYS = [
   {
     id: 'd1',
@@ -293,6 +303,7 @@ const DAYS = [
     photoCaption: '尖沙咀海港城与九龙公园蓝调夜色（酒店毗邻九龙公园北侧）',
     morningBrief: '出门检查：港澳通行证（有效签注）、充电宝随身带勿托运、港币百元现金（今晚麦文记和打车只收现金）。',
     items: [
+      PET_BOARDING,
       {
         id: 'd1-1',
         time: '12:15',
@@ -755,7 +766,7 @@ const BUDGET_ITEMS = [
 ];
 
 const DEFAULT_CHECKLIST = [
-  { id: 'petBoarding', dayId: 'd1', text: '出发前送啾咪去宠物店寄养', done: false },
+  { id: PET_BOARDING.id, text: PET_BOARDING.time + PET_BOARDING.title, done: false },
   { id: 'pass', text: '港澳通行证 + 有效香港签注（确认未过期）', done: false },
   { id: 'octopus', text: '手机开通八达通 + 买好香港境外流量包', done: false },
   { id: 'cash', text: '银行换 HKD 1,500–2,000 百元现钞（别拿千元大钞）', done: false },

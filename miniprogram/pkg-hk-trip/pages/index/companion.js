@@ -1,6 +1,7 @@
 const { DEFAULT_CHECKLIST } = require('../../data/trip-data');
 const { coverFor } = require('./overview');
 const KEY = 'hk_trip_journey_v2';
+const BOARDING_RETRY_MS = 60000;
 
 function read(key) {
   try { return wx.getStorageSync(key) || {}; } catch (error) { return {}; }
@@ -31,8 +32,27 @@ async function call(action, room, extra) {
   });
   const result = response && response.result;
   if (result && result.ended) return { ended: true };
-  if (!result || !result.success || !result.data) throw new Error((result && result.errMsg) || '连接失败');
+  if (!result || !result.success || !result.data) {
+    const error = new Error((result && result.errMsg) || '云端未返回行程');
+    error.cloudResponse = true;
+    throw error;
+  }
   return result.data;
+}
+
+// 旧版云函数会整批拒收新增字段。只有明确被拒时才能重发，避免超时后重复创建房间。
+async function sendPatch(action, room, patch, deferBoarding = false) {
+  if (!deferBoarding || !('petBoarding' in patch)) {
+    try {
+      return { remote: await call(action, room, { patch }), sent: patch };
+    } catch (error) {
+      if (!error.cloudResponse || error.message !== '行程数据无效' || !('petBoarding' in patch)) throw error;
+    }
+  }
+  const { petBoarding, ...sent } = patch;
+  const fallback = action === 'edit' && !Object.keys(sent).length ? 'read' : action;
+  const remote = await call(fallback, room, { patch: sent });
+  return { remote, sent, deferred: { petBoarding } };
 }
 
 module.exports = {
@@ -61,15 +81,21 @@ module.exports = {
     }
   },
 
-  _updatePairStatus(offline = false) {
+  _updatePairStatus(issue = this._syncIssue) {
     const { room, paired, token, expires, pending } = this._session;
+    this._syncIssue = room ? issue : '';
     const canInvite = !!(room && !paired && token && expires > Date.now());
-    const syncStatus = !room ? '开启双人同行' : offline ? '连接中断 · 自动重试'
+    const syncStatus = !room ? '开启双人同行' : issue ? issue + ' · 点此重试'
       : Object.keys(pending).length ? '正在同步' : paired ? '双人同行 · 已连接'
         : canInvite ? '等待旅伴加入' : '邀请已过期';
     if (syncStatus !== this.data.syncStatus || canInvite !== this.data.canInvite || !!room !== this.data.hasRoom) {
-      this.setData({ syncStatus, canInvite, hasRoom: !!room });
+      this.setData({ syncStatus, canInvite, hasRoom: !!room, syncIssue: !!this._syncIssue });
     }
+  },
+
+  onPairStatus() {
+    if (!this._syncIssue) return this.onManagePair();
+    return this._syncJourney(true);
   },
 
   onManagePair() {
@@ -92,12 +118,16 @@ module.exports = {
     this._pairBusy = true;
     wx.showLoading({ title: '连接中', mask: true });
     try {
-      const result = await call(action, room, extra);
+      const { remote: result, deferred } = action === 'create'
+        ? await sendPatch(action, room, extra.patch)
+        : { remote: await call(action, room, extra) };
       if (result.ended) this._disconnect();
       else {
-        this._session = { ...result, pending: {} };
+        const pending = deferred && deferred.petBoarding ? deferred : {};
+        this._session = { ...result, state: { ...result.state, ...pending }, pending };
+        this._retryBoardingAt = deferred ? Date.now() + BOARDING_RETRY_MS : 0;
         this._persistJourney();
-        this._updatePairStatus();
+        this._updatePairStatus(pending.petBoarding ? '寄养待同步' : '');
         this._renderPlan();
       }
       wx.hideLoading();
@@ -130,32 +160,48 @@ module.exports = {
     }
   },
 
-  async _syncJourney() {
+  async _syncJourney(manual = false) {
     const session = this._session;
     if (!session.room || this._syncBusy || this._pairBusy || this._disposed) return;
     this._syncBusy = true;
     const patch = { ...session.pending };
-    const keys = Object.keys(patch);
+    const defer = !manual && Date.now() < this._retryBoardingAt;
+    let response;
     try {
-      const remote = await call(keys.length ? 'edit' : 'read', session.room, { patch });
-      if (session !== this._session || this._disposed) return;
-      if (remote.ended) return this._disconnect();
-      if (remote.rev !== session.rev || keys.length) {
-        // 请求期间的再次编辑留给下一轮，保留 false 和空字符串。
-        keys.forEach(k => { if (session.pending[k] === patch[k]) delete session.pending[k]; });
-        session.state = { ...remote.state, ...session.pending };
-        session.rev = remote.rev;
-        session.paired = remote.paired;
-        if (session.paired) delete session.token;
-        this._persistJourney();
-        this._renderPlan();
-      }
-      this._updatePairStatus();
+      response = Object.keys(patch).length
+        ? await sendPatch('edit', session.room, patch, defer)
+        : { remote: await call('read', session.room), sent: {} };
     } catch (error) {
-      if (session === this._session && !this._disposed) this._updatePairStatus(true);
+      if (session !== this._session || this._disposed) return;
+      const invalid = error.message === '行程数据无效';
+      this._updatePairStatus(invalid ? '修改未同步' : error.cloudResponse ? '云端异常' : '连接中断');
+      if (manual) {
+        const code = error.errCode ? '（' + error.errCode + '）' : '';
+        const reason = error.cloudResponse ? error.message : '暂时无法连接云端' + code;
+        warn(reason + '。已保留本机修改，将自动重试，无需结束同行。');
+      }
+      return;
     } finally {
       this._syncBusy = false;
     }
+    if (session !== this._session || this._disposed) return;
+    const { remote, sent, deferred } = response;
+    if (remote.ended) return this._disconnect();
+    if (!defer) this._retryBoardingAt = deferred ? Date.now() + BOARDING_RETRY_MS : 0;
+    const keys = Object.keys(sent);
+    const changed = remote.rev !== session.rev || keys.length > 0;
+    if (changed) {
+      // 只确认本次实际写入且未再次编辑的字段，保留 false 和空字符串。
+      keys.forEach(k => { if (session.pending[k] === sent[k]) delete session.pending[k]; });
+      session.state = { ...remote.state, ...session.pending };
+      session.rev = remote.rev;
+      session.paired = remote.paired;
+      if (session.paired) delete session.token;
+      this._persistJourney();
+    }
+    this._updatePairStatus(deferred ? '寄养待同步' : '');
+    if (changed) this._renderPlan();
+    if (manual && deferred) warn('云端暂不支持寄养项，已保留在本机并会自动补传。其他行程可正常同步。');
   },
 
   onShareAppMessage(event) {

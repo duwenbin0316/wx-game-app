@@ -70,6 +70,7 @@ function buildDays(mode, nyeId, steps) {
 
 const IMG = '/pkg-hk-trip/images/';
 const STOP_PHOTOS = {
+  petBoarding: IMG + 'cathay.jpg',
   'd1-1': IMG + 'cathay.jpg',
   'd1-2': IMG + 'cathay.jpg',
   'd1-3': IMG + 'tst_night.jpg',
@@ -115,12 +116,18 @@ function nextStop(day, now) {
     const [hours, minutes] = it.time.split(':').map(Number);
     return hours * 60 + minutes - now.minutes;
   }
-  const upcoming = live && remaining.find(it => delta(it) >= 0);
+  // 寄养没有预约时刻。出发后优先提示值机等定时事项，仍可回到时间线补打卡。
+  const timed = day.items.filter(it => !it.beforeDeparture);
+  const prep = remaining.find(it => it.beforeDeparture);
+  if (prep && (!live || remaining.length === 1 || (timed.length && !timed[0].done && delta(timed[0]) > 0))) {
+    return { item: prep, label: '行前待办', photo: photoForStop(prep, day), current: '' };
+  }
+  const upcoming = live && remaining.find(it => !it.beforeDeparture && delta(it) >= 0);
   const item = upcoming || (live ? remaining[remaining.length - 1] : remaining[0]);
   const wait = delta(item);
   const label = !live ? '下一站' : wait < 0 ? '今天最后一项待打卡' : wait === 0
     ? '已到计划时间' : '距计划时间 ' + (wait >= 60 ? Math.floor(wait / 60) + ' 小时 ' : '') + (wait % 60) + ' 分钟';
-  const active = live && day.items.filter(it => delta(it) < 0).pop();
+  const active = live && timed.filter(it => delta(it) < 0).pop();
   return {
     item,
     label,
