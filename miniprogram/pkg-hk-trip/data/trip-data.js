@@ -755,6 +755,7 @@ const BUDGET_ITEMS = [
 ];
 
 const DEFAULT_CHECKLIST = [
+  { id: 'petBoarding', dayId: 'd1', text: '出发前送啾咪去宠物店寄养', done: false },
   { id: 'pass', text: '港澳通行证 + 有效香港签注（确认未过期）', done: false },
   { id: 'octopus', text: '手机开通八达通 + 买好香港境外流量包', done: false },
   { id: 'cash', text: '银行换 HKD 1,500–2,000 百元现钞（别拿千元大钞）', done: false },

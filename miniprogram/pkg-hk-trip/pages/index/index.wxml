@@ -257,6 +257,9 @@
 
   <!-- ══════════════ ② 每日详情页（D1 - D5） ══════════════ -->
   <view class="body" wx:elif="{{activeTab !== 'tips'}}">
+    <view class="panel-card" wx:if="{{dayChecks.length}}">
+      <template is="checkRows" data="{{items: dayChecks}}" />
+    </view>
     <view class="focus-card {{next.complete ? 'focus-card-done' : ''}}" wx:if="{{next}}">
       <image
         wx:for="{{[next.photo]}}"
@@ -561,18 +564,7 @@
         <text class="panel-title">行前清单</text>
         <text class="panel-meta">已完成 {{doneCount}} / {{checklist.length}}</text>
       </view>
-      <view
-        wx:for="{{checklist}}"
-        wx:key="id"
-        class="check-row"
-        data-id="{{item.id}}"
-        bindtap="onToggleCheck"
-      >
-        <view class="check-box {{item.done ? 'check-box-done' : ''}}">
-          <text wx:if="{{item.done}}" class="check-mark">✓</text>
-        </view>
-        <text class="check-text {{item.done ? 'check-text-done' : ''}}">{{item.text}}</text>
-      </view>
+      <template is="checkRows" data="{{items: checklist}}" />
     </view>
 
     <!-- 顺路美食精准导航 -->
@@ -833,3 +825,18 @@
     </view>
   </view>
 </view>
+
+<template name="checkRows">
+  <view
+    wx:for="{{items}}"
+    wx:key="id"
+    class="check-row"
+    data-id="{{item.id}}"
+    bindtap="onToggleCheck"
+  >
+    <view class="check-box {{item.done ? 'check-box-done' : ''}}">
+      <text wx:if="{{item.done}}" class="check-mark">✓</text>
+    </view>
+    <text class="check-text {{item.done ? 'check-text-done' : ''}}">{{item.text}}</text>
+  </view>
+</template>

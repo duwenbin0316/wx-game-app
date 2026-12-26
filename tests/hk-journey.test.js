@@ -131,8 +131,23 @@ test('每日页默认带路线，打卡保留当前视野，换日或换方案�
       assert.deepEqual(page.data.route.stops.slice(3).map(s => s.key), ['d4-4b', 'd4-5b', 'd4-6b']);
     }
   }
+  page._switchTab('d1');
+  assert.deepEqual(page.data.dayChecks.map(item => item.id), ['petBoarding']);
+  assert.equal(page.data.dayChecks[0].done, false);
+  page._persistJourney = () => {};
+  const event = { currentTarget: { dataset: { id: 'petBoarding' } } };
+  page.onToggleCheck(event);
+  assert.equal(page.data.dayChecks[0].done, true);
+  page._switchTab('d2');
+  assert.deepEqual(page.data.dayChecks, []);
   page._switchTab('tips');
   assert.equal(page.data.route, null);
+  assert.equal(page.data.checklist.find(item => item.id === 'petBoarding').done, true);
+  assert.equal(page.data.doneCount, 1);
+  page.onToggleCheck(event);
+  page._switchTab('d1');
+  assert.equal(page.data.dayChecks[0].done, false);
+  assert.equal(page.data.doneCount, 0);
 });
 
 // 模拟条件写入，以便真实并发执行两个云函数请求。
@@ -161,6 +176,18 @@ function memoryDb() {
     }
   };
 }
+
+test('同行支持全部行前清单项，旧行程可补勾和撤销寄养项', async () => {
+  const { DEFAULT_CHECKLIST } = require('../miniprogram/pkg-hk-trip/data/trip-data');
+  const db = memoryDb();
+  const patch = Object.fromEntries(DEFAULT_CHECKLIST.map(item => [item.id, item.done]));
+  assert.equal((await journey(db, 'owner', { action: 'create', patch })).success, true);
+  const { room } = (await journey(db, 'owner', { action: 'create', patch: { pass: true } })).data;
+  for (const petBoarding of [true, false]) {
+    const result = await journey(db, 'owner', { action: 'edit', room, patch: { petBoarding } });
+    assert.deepEqual(result.data.state, { pass: true, petBoarding });
+  }
+});
 
 test('一次性邀请、拒绝第三人、并发合并、撤销、解散', async () => {
   const db = memoryDb();

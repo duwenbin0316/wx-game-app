@@ -3,7 +3,7 @@ const COLLECTION = 'hkJourneyPairs';
 const randomId = () => crypto.randomBytes(16).toString('hex');
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const fail = errMsg => ({ success: false, errMsg });
-const checks = ['pass', 'octopus', 'cash', 'disney', 'nye', 'gear'];
+const checks = ['petBoarding', 'pass', 'octopus', 'cash', 'disney', 'nye', 'gear'];
 const stepId = /^d(1-[1-4]|2-[1-6]|3-[1-5]|4-([1-3]|[4-6]b?)|5-[1-4])$/;
 
 function valid(key, value) {

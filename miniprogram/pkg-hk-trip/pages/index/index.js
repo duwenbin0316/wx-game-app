@@ -70,6 +70,7 @@ Page({
     budgetItems: BUDGET_ITEMS,
 
     checklist: DEFAULT_CHECKLIST,
+    dayChecks: [],
     doneCount: 0,
     totalStepsDone: 0,
     totalStepsAll: 0,
@@ -170,6 +171,7 @@ Page({
       totalStepsDone: days.reduce((total, day) => total + day.doneCount, 0),
       totalStepsAll: days.reduce((total, day) => total + day.totalCount, 0),
       checklist,
+      dayChecks: checklist.filter(item => item.dayId === activeTab),
       doneCount: checklist.filter(item => item.done).length,
       selectedNyeId: spot.id,
       selectedNyeSpot: spot,
