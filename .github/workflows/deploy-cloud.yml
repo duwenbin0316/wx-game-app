@@ -31,7 +31,36 @@ jobs:
         if: steps.cache-tcb.outputs.cache-hit != 'true'
         run: npm install -g @cloudbase/cli
 
-      - name: Deploy cloud function
+      - name: Deploy and verify cloud function
+        timeout-minutes: 6
         run: |
+          # No WeChat identity or room ID. The handler must load and reject this read before any database access.
+          check_journey() {
+            local response status=0
+            response=$(tcb fn invoke quickstartFunctions -e "$TCB_ENV_ID" --json \
+              -d '{"type":"hkJourney","action":"read"}' 2>/dev/null) || status=$?
+            if grep -qE '145 code exit unexpected|WritableStream is not defined' <<< "$response"; then
+              echo "Cloud function failed to start (145 or missing WritableStream)"
+              return 1
+            fi
+            if (( status != 0 )); then
+              echo "CloudBase invocation failed (CLI exit $status)"
+              return 1
+            fi
+            jq -e '.data | .InvokeResult == 0 and
+              (.RetMsg | fromjson | .success == false and (.errMsg == "请先登录微信" or .errMsg == "无效的同行邀请"))' \
+              <<< "$response" >/dev/null 2>&1
+          }
+
           tcb login --apiKeyId ${{ secrets.TENCENTCLOUD_SECRET_ID }} --apiKey ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
+          check_journey && echo "Previous handler responded" || echo "Previous handler check failed"
           tcb fn deploy quickstartFunctions -e $TCB_ENV_ID --force
+          for attempt in 1 2 3; do
+            if check_journey; then
+              echo "Deployed hkJourney handler responded to the read-only check"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Unable to verify hkJourney after deployment"
+          exit 1
