@@ -1,133 +1,10 @@
-// ─── 推箱子 ──────────────────────────────────────────────
-// 10 关谜题（含经典 Microban 布局），全部经 BFS 求解器验证可解，
-// par 为最少步数。推动滑动动画 + 8-bit 音效；进度与个人纪录本地保存，支持选关。
-// 美术是木质 3D 风格(utils/wood-art.js):橡木拼花地板、胡桃木墙块、
-// 带斜撑的木箱(到位变金色 + 烙勾)、烙在地板上的目标圈。
+// 木质推箱子。关卡、寻路和本地进度独立于画布渲染。
+const { LEVELS, PER_TIER, TIERS } = require('./levels');
+const puzzle = require('./puzzle');
+const progress = require('./progress');
 const { GRID_COLS, GRID_ROWS, drawClawd } = require('../../utils/clawd');
 const { buildCubeAtlas, drawCubeAt, woodFill, rng, shade, toHex } = require('../../utils/wood-art.js');
 const { createWoodPlayer } = require('../../utils/wood-sfx.js');
-
-// '#' 墙  ' ' 地板  '@' 玩家  '$' 箱子  '.' 目标  '*' 箱=目标  '+' 玩家=目标
-const LEVELS = [
-  {
-    name: '热身', par: 4,
-    map: [
-      '######',
-      '#    #',
-      '# .  #',
-      '#  $ #',
-      '#  @ #',
-      '######',
-    ]
-  },
-  {
-    name: '绕个弯', par: 5,
-    map: [
-      '######',
-      '#  . #',
-      '#    #',
-      '# $  #',
-      '# @  #',
-      '######',
-    ]
-  },
-  {
-    name: '窄门', par: 16,
-    map: [
-      '######',
-      '#    #',
-      '# #@ #',
-      '# $* #',
-      '# .* #',
-      '#    #',
-      '######',
-    ]
-  },
-  {
-    name: '经典小屋', par: 33,
-    map: [
-      '####',
-      '# .#',
-      '#  ###',
-      '#*@  #',
-      '#  $ #',
-      '#  ###',
-      '####',
-    ]
-  },
-  {
-    name: '回字仓', par: 21,
-    map: [
-      '########',
-      '#  @   #',
-      '# $$$  #',
-      '# #  # #',
-      '# . .  #',
-      '##  . ##',
-      ' ######',
-    ]
-  },
-  {
-    name: '一字排开', par: 23,
-    map: [
-      '########',
-      '#      #',
-      '# .**$@#',
-      '#      #',
-      '#####  #',
-      '    ####',
-    ]
-  },
-  {
-    name: '拐角仓库', par: 41,
-    map: [
-      '  ####',
-      '###  ####',
-      '#     $ #',
-      '# #  #$ #',
-      '# . .#@ #',
-      '#########',
-    ]
-  },
-  {
-    name: '十字花', par: 25,
-    map: [
-      ' #######',
-      ' #     #',
-      ' # .$. #',
-      '## $@$ #',
-      '#  .$. #',
-      '#      #',
-      '########',
-    ]
-  },
-  {
-    name: '双室调度', par: 33,
-    map: [
-      '#########',
-      '#   #   #',
-      '# $ . $ #',
-      '#   #   #',
-      '## ### ##',
-      '#   #   #',
-      '# $ . @ #',
-      '#   .   #',
-      '#########',
-    ]
-  },
-  {
-    name: '四角归位', par: 23,
-    map: [
-      '########',
-      '#.    .#',
-      '#  $$  #',
-      '#  @   #',
-      '#  $$  #',
-      '#.    .#',
-      '########',
-    ]
-  },
-];
 
 const SLIDE_MS = 90;    // 推动滑动动画时长
 const LAND_MS  = 140;   // 箱子到位弹一下
@@ -225,125 +102,242 @@ function decorateBlock(g, key, c) {
 
 Page({
   data: {
-    gameState: 'playing',   // 'playing' | 'win'
+    gameState: 'playing',
     levelIndex: 0,
     levelName: '',
     levelCount: LEVELS.length,
+    tiers: TIERS,
+    tier: 0,
+    selectTier: 0,
     steps: 0,
     par: 0,
     best: 0,
+    placed: 0,
+    total: 0,
+    message: '',
+    searching: false,
+    hinting: false,
+    blocked: false,
     isPerfect: false,
     isAllDone: false,
     showSelect: false,
     levelList: [],
+    cleared: 0,
   },
 
   onLoad() {
-    this._unlocked = wx.getStorageSync('sokoban_unlocked') || 0;
-    this._best = wx.getStorageSync('sokoban_best') || {};
+    this._save = progress.load();
   },
 
   onReady() {
-    const info = wx.getSystemInfoSync();
-    this._dpr = info.pixelRatio || 2;
+    this._dpr = wx.getSystemInfoSync().pixelRatio || 2;
+    this._atlases = {};
+    this._initAudio();
+    this._measure();
+  },
 
-    wx.createSelectorQuery()
-      .select('#sokoban-canvas')
-      .fields({ node: true, size: true })
+  onResize() {
+    if (this._canvas) wx.nextTick(() => this._measure());
+  },
+
+  _measure() {
+    wx.createSelectorQuery().select('#sokoban-canvas')
+      .fields({ node: true, size: true, rect: true })
       .exec(res => {
-        if (!res || !res[0] || !res[0].node) return;
-        const node = res[0].node;
-        const w = res[0].width;
-        const h = res[0].height;
-
-        node.width  = Math.round(w * this._dpr);
-        node.height = Math.round(h * this._dpr);
-
-        const ctx = node.getContext('2d');
-        ctx.scale(this._dpr, this._dpr);
-
-        this._canvas = node;
-        this._ctx    = ctx;
-        this._W      = w;
-        this._H      = h;
-
-        this._atlases = {};
-        this._initAudio();
-        this._loadLevel(Math.min(this._unlocked, LEVELS.length - 1));
-        this._startLoop();
+        const box = res && res[0];
+        if (this._disposed || !box || !box.node || !box.width || !box.height) return;
+        this._canvas = box.node;
+        this._left = box.left;
+        this._top = box.top;
+        this._W = box.width;
+        this._H = box.height;
+        box.node.width = Math.round(box.width * this._dpr);
+        box.node.height = Math.round(box.height * this._dpr);
+        this._ctx = box.node.getContext('2d');
+        this._ctx.scale(this._dpr, this._dpr);
+        if (this._board) {
+          this._layout();
+        } else {
+          const index = LEVELS.findIndex(level => level.id === this._save.current);
+          this._loadLevel(progress.available(this._save, index) ? index : 0);
+        }
+        if (!this._hidden) this._startLoop();
       });
   },
 
-  onUnload() { this._stopLoop(); },
-  onHide()   { this._stopLoop(); },
-  onShow()   { if (this._canvas) this._startLoop(); },
+  onUnload() {
+    this._disposed = true;
+    clearTimeout(this._winTimer);
+    this.onHide();
+    if (this._ac && this._ac.close) this._ac.close();
+  },
 
-  // ─── 触摸滑动手势 ─────────────────────────────────────
+  onHide() {
+    this._hidden = true;
+    this._cancelActions();
+    this._stopLoop();
+    if (this._board) progress.persist(this._save);
+  },
+
+  onShow() {
+    this._hidden = false;
+    if (this._canvas) this._startLoop();
+  },
+
+  _canMove() {
+    return this._board && this.data.gameState === 'playing' && !this.data.showSelect;
+  },
+
+  _cancelActions() {
+    clearTimeout(this._walkTimer);
+    clearTimeout(this._hintTimer);
+    this._touch = null;
+    if (this.data.searching && !this._disposed) this.setData({ searching: false });
+  },
+
   noop() {},
 
+  onTouchCancel() { this._touch = null; },
+
+  _canvasPoint(touch) {
+    // CanvasTouch 的 x/y 已相对画布，普通 Touch 的 clientX/Y 相对页面。
+    if (Number.isFinite(touch.x) && Number.isFinite(touch.y)) return touch;
+    return { x: touch.clientX - this._left, y: touch.clientY - this._top };
+  },
+
   onTouchStart(e) {
-    const t = e.touches[0];
-    this._tx = t.clientX;
-    this._ty = t.clientY;
+    if (!this._canMove()) return;
+    this._cancelActions();
+    this._touch = this._canvasPoint(e.touches[0]);
   },
 
   onTouchEnd(e) {
-    if (this.data.gameState !== 'playing' || this.data.showSelect) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - this._tx;
-    const dy = t.clientY - this._ty;
-    const MIN = 30;
-    if (Math.abs(dx) < MIN && Math.abs(dy) < MIN) return;
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      this._move(dx > 0 ? 1 : -1, 0);
-    } else {
-      this._move(0, dy > 0 ? 1 : -1);
+    if (!this._canMove() || !this._touch) return;
+    const t = this._canvasPoint(e.changedTouches[0]);
+    const dx = t.x - this._touch.x;
+    const dy = t.y - this._touch.y;
+    this._touch = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= Math.min(24, this._cell * 0.55)) {
+      this._move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 3 : 2) : (dy > 0 ? 1 : 0));
+      return;
     }
+    const x = Math.floor((t.x - this._offX) / this._cell);
+    const y = Math.floor((t.y - this._offY) / this._cell);
+    const { width, offsets } = this._board;
+    const dest = y * width + x;
+    if (x < 0 || x >= width || !this._interior.has(dest)) return;
+    if (this._state.boxes.includes(dest)) {
+      const dir = offsets.indexOf(dest - this._state.player);
+      if (dir >= 0) this._move(dir);
+      else this.setData({ message: '先走到箱子旁边，再点箱子推一步' });
+      return;
+    }
+    const path = puzzle.walk(this._board, this._state, dest);
+    if (path === null) {
+      this.setData({ message: '路被挡住了，试着先挪开箱子' });
+      return;
+    }
+    // 点地板只走路，不替玩家推箱子。新输入可随时中断。
+    let i = 0;
+    const step = () => {
+      if (i === path.length || !this._canMove()) return;
+      this._move(puzzle.DIRECTIONS.indexOf(path[i++]));
+      if (i < path.length) this._walkTimer = setTimeout(step, SLIDE_MS);
+    };
+    step();
   },
 
-  // ─── 方向按钮 ─────────────────────────────────────────
-  onUp()    { this._move(0, -1); },
-  onDown()  { this._move(0,  1); },
-  onLeft()  { this._move(-1, 0); },
-  onRight() { this._move(1,  0); },
+  onDirection(e) {
+    this._cancelActions();
+    this._move(Number(e.currentTarget.dataset.dir));
+  },
 
-  // ─── 撤销 / 重开 ──────────────────────────────────────
   onUndo() {
-    if (!this._history || !this._history.length) return;
-    if (this.data.gameState !== 'playing') return;
-    const prev = this._history.pop();
-    this._map  = prev.map;
-    this._px   = prev.px;
-    this._py   = prev.py;
-    this._anim = null;
-    this.setData({ steps: Math.max(0, this.data.steps - 1) });
+    if (!this._canMove() || !this._history.length) return;
+    this._cancelActions();
+    this._hint = '';
+    this._anim = this._landPulse = null;
+    this._state = this._history.pop();
+    this._path = this._path.slice(0, -1);
+    this._updateBoard();
     this._sfxUndo();
   },
 
   onRestartLevel() {
-    if (this.data.steps > 0 && this.data.gameState === 'playing') {
-      wx.showModal({
-        title: '重开本关',
-        content: '当前步数将清零，确定重开吗？',
-        confirmText: '重开',
-        cancelText: '继续玩',
-        success: res => { if (res.confirm) this._loadLevel(this.data.levelIndex); }
-      });
-    } else {
-      this._loadLevel(this.data.levelIndex);
-    }
+    if (!this._canMove() || !this.data.steps) return;
+    this._cancelActions();
+    wx.showModal({
+      title: '重开本关？',
+      content: '当前步数将清零，个人纪录会保留。',
+      confirmText: '重开',
+      cancelText: '继续玩',
+      success: res => {
+        if (res.confirm && !this._disposed) this._loadLevel(this.data.levelIndex, true);
+      }
+    });
   },
 
-  // ─── 选关 ─────────────────────────────────────────────
+  onHint() {
+    if (!this._canMove() || this.data.searching) return;
+    this._cancelActions();
+    if (this.data.blocked) {
+      // 死局时一次退到上次推箱之前，省去连续撤销走位。
+      while (this._history.length && this._state.push === undefined) {
+        this._state = this._history.pop();
+        this._path = this._path.slice(0, -1);
+      }
+      this.onUndo();
+      return;
+    }
+    if (this._hint) {
+      this._hint = '';
+      this._updateBoard();
+      return;
+    }
+    const advance = puzzle.search(this._board, this._state);
+    this.setData({ searching: true });
+    const run = () => {
+      const result = advance();
+      if (!result) {
+        this._hintTimer = setTimeout(run, 0);
+        return;
+      }
+      this.setData({ searching: false });
+      if (result.limited) {
+        this.setData({ message: '暂时找不到路线，试着撤销上一推' });
+      } else if (!result.path) {
+        this.setData({ blocked: true, message: '当前局面无解，可以退回上一推' });
+      } else {
+        this._hint = result.path;
+        this._updateBoard();
+      }
+    };
+    run();
+  },
+
   onSelectShow() {
-    const list = LEVELS.map((lv, i) => ({
-      index: i,
-      name: lv.name,
-      locked: i > this._unlocked,
-      best: this._best[i] || 0,
-      current: i === this.data.levelIndex,
-    }));
-    this.setData({ showSelect: true, levelList: list });
+    if (!this._board || this.data.gameState === 'settling') return;
+    this._cancelActions();
+    this._showTier(this.data.tier);
+  },
+
+  _showTier(tier) {
+    const start = tier * PER_TIER;
+    const levelList = LEVELS.slice(start, start + PER_TIER).map((level, i) => {
+      const index = start + i;
+      const best = this._save.best[level.id] || 0;
+      return {
+        index, name: level.name, par: level.par, best, perfect: best === level.par,
+        locked: !progress.available(this._save, index),
+        current: index === this.data.levelIndex,
+        saved: !!this._save.paths[level.id],
+      };
+    });
+    this.setData({ showSelect: true, selectTier: tier, levelList });
+  },
+
+  onTier(e) {
+    this._showTier(Number(e.currentTarget.dataset.tier));
   },
 
   onSelectClose() {
@@ -351,72 +345,137 @@ Page({
   },
 
   onSelectLevel(e) {
-    const idx = e.currentTarget.dataset.index;
-    if (idx > this._unlocked) {
-      wx.showToast({ title: '先通过前面的关卡吧', icon: 'none' });
+    const idx = Number(e.currentTarget.dataset.index);
+    if (!progress.available(this._save, idx)) {
+      wx.showToast({ title: '先通过第 ' + idx + ' 关', icon: 'none' });
       return;
     }
-    this.setData({ showSelect: false });
     this._loadLevel(idx);
   },
 
-  // ─── 通关按钮 ─────────────────────────────────────────
   onRestart() {
-    const idx = this.data.isAllDone ? 0 : this.data.levelIndex;
-    this._loadLevel(idx);
+    this._loadLevel(this.data.levelIndex, true);
   },
 
   onNext() {
+    if (this.data.gameState !== 'win') return;
+    if (this.data.isAllDone) return this.onSelectShow();
     const next = this.data.levelIndex + 1;
-    if (next < LEVELS.length) {
-      this._loadLevel(next);
-    }
+    this._loadLevel(next < LEVELS.length ? next : LEVELS.findIndex(level => !this._save.best[level.id]));
   },
 
-  // ─── 关卡加载 ─────────────────────────────────────────
-  _loadLevel(idx) {
+  _loadLevel(idx, restart = false) {
+    this._cancelActions();
+    clearTimeout(this._winTimer);
     const level = LEVELS[idx];
-    // 深拷贝并补齐行宽（地图可能是不规则形状）
-    const cols = Math.max(...level.map.map(r => r.length));
-    const map = level.map.map(row => {
-      const arr = row.split('');
-      while (arr.length < cols) arr.push(' ');
-      return arr;
-    });
-
-    let px = 0, py = 0;
-    map.forEach((row, r) => row.forEach((c, col) => {
-      if (c === '@' || c === '+') { px = col; py = r; }
-    }));
-
-    this._map     = map;
-    this._px      = px;
-    this._py      = py;
+    this._board = puzzle.parse(level.map);
+    this._state = this._board.start;
     this._history = [];
-    this._anim    = null;
-    this._landPulse = null;
-    this._winAt   = 0;
+    this._path = '';
+    this._hint = '';
+    this._winAt = 0;
+    this._anim = this._landPulse = null;
     this._blinkAt = Date.now() + 3000;
-    this._interior = this._floodInterior(map, px, py);
-
-    const rows = map.length;
-    // 留半格给木块的厚度和投影;整体往右下偏半个厚度,看上去居中
-    this._cell  = Math.min(64, Math.floor(Math.min(this._W / (cols + 0.5), this._H / (rows + 0.5))));
-    this._depth = Math.max(2, Math.round(this._cell * 0.26));
-    this._offX  = Math.round((this._W - cols * this._cell) / 2 + this._depth / 2);
-    this._offY  = Math.round((this._H - rows * this._cell) / 2 + this._depth / 2);
-    this._buildLevelArt();
-
+    this._save.current = level.id;
+    if (!restart) {
+      // 只存方向串，恢复时用正常移动规则重演，同时还原撤销栈。
+      for (const key of this._save.paths[level.id] || '') {
+        const next = puzzle.move(this._board, this._state, puzzle.DIRECTIONS.indexOf(key));
+        if (!next || puzzle.solved(this._board, next)) break;
+        this._history.push(this._state);
+        this._state = next;
+        this._path += key;
+      }
+    }
     this.setData({
-      gameState: 'playing',
-      levelIndex: idx,
-      levelName: level.name,
-      steps: 0,
-      par: level.par,
-      best: this._best[idx] || 0,
-      isPerfect: false,
-      isAllDone: false,
+      gameState: 'playing', showSelect: false, levelIndex: idx, levelName: level.name,
+      tier: Math.floor(idx / PER_TIER), par: level.par, best: this._save.best[level.id] || 0,
+      total: this._state.boxes.length, cleared: Object.keys(this._save.best).length,
+      isPerfect: false, isAllDone: false,
     });
+    this._updateBoard();
+    this._interior = this._floodInterior(this._map, this._px, this._py);
+    this._layout();
+    progress.persist(this._save);
+  },
+
+  _layout() {
+    const cols = this._board.width;
+    const rows = this._map.length;
+    this._cell = Math.min(72, Math.floor(Math.min(this._W / (cols + 0.6), this._H / (rows + 0.6))));
+    this._depth = Math.max(2, Math.round(this._cell * 0.26));
+    this._offX = Math.round((this._W - cols * this._cell + this._depth) / 2);
+    this._offY = Math.round((this._H - rows * this._cell + this._depth) / 2);
+    this._buildLevelArt();
+  },
+
+  _updateBoard() {
+    const level = LEVELS[this.data.levelIndex];
+    this._save.paths[level.id] = this._path;
+    const { player, boxes } = this._state;
+    this._map = puzzle.toMap(this._board, this._state);
+    this._px = player % this._board.width;
+    this._py = Math.floor(player / this._board.width);
+    const blocked = puzzle.stuck(this._board, this._state);
+    let message = this._path ? '点空地自动走位，点身边的箱子推一步' : level.tip;
+    if (blocked) message = '箱子卡住了，可以退回上一推';
+    if (this._hint) {
+      const dir = puzzle.DIRECTIONS.indexOf(this._hint[0]);
+      const push = boxes.includes(player + this._board.offsets[dir]);
+      message = '下一步  ' + puzzle.ARROWS[dir] + (push ? '  推箱子' : '  走一格') + '   ·   还需 ' + this._hint.length + ' 步';
+    }
+    this.setData({
+      steps: this._path.length, message, blocked, hinting: !!this._hint,
+      placed: boxes.filter(i => this._board.floor[i] === '.').length,
+    });
+  },
+
+  _move(dir) {
+    if (!this._canMove()) return;
+    const next = puzzle.move(this._board, this._state, dir);
+    if (!next) return;
+    const fx = this._px, fy = this._py;
+    const key = puzzle.DIRECTIONS[dir];
+    this._history.push(this._state);
+    this._path += key;
+    this._state = next;
+    this._hint = this._hint[0] === key ? this._hint.slice(1) : '';
+    this._updateBoard();
+    const tx = this._px, ty = this._py;
+    this._anim = { fx, fy, tx, ty, start: Date.now() };
+    if (next.push !== undefined) {
+      const bx = 2 * tx - fx, by = 2 * ty - fy;
+      Object.assign(this._anim, { bfx: tx, bfy: ty, btx: bx, bty: by });
+      if (this._board.floor[next.push] === '.') {
+        this._landPulse = { x: bx, y: by, at: Date.now() + SLIDE_MS };
+        try { wx.vibrateShort({ type: 'light' }); } catch (e) {}
+        this._sfxDing();
+      } else {
+        this._sfxPush();
+      }
+    } else {
+      this._sfxStep();
+    }
+    if (puzzle.solved(this._board, next)) this._win();
+  },
+
+  _win() {
+    const { levelIndex, steps, par, best } = this.data;
+    const id = LEVELS[levelIndex].id;
+    if (!best || steps < best) this._save.best[id] = steps;
+    delete this._save.paths[id];
+    const cleared = Object.keys(this._save.best).length;
+    const isAllDone = cleared === LEVELS.length;
+    const next = levelIndex + 1;
+    if (!isAllDone) this._save.current = (LEVELS[next] || LEVELS.find(level => !this._save.best[level.id])).id;
+    progress.persist(this._save);
+    // 先锁定输入再播放落箱动画，防止结算期间步数和纪录不一致。
+    this.setData({
+      gameState: 'settling', isAllDone, cleared, best: this._save.best[id], isPerfect: steps === par,
+    });
+    this._winAt = Date.now();
+    this._sfxWin();
+    this._winTimer = setTimeout(() => this.setData({ gameState: 'win' }), 480);
   },
 
   // 从玩家出发洪水填充，标记地图内部（外部空格不画地板）
@@ -439,92 +498,42 @@ Page({
     return interior;
   },
 
-  // ─── 移动逻辑 ─────────────────────────────────────────
-  _move(dx, dy) {
-    if (this.data.gameState !== 'playing' || this.data.showSelect) return;
-    this._anim = null;   // 连续操作时上一步动画立即完成
-    const map = this._map;
-    const fx  = this._px, fy = this._py;
-    const nx  = fx + dx;
-    const ny  = fy + dy;
-
-    if (!this._inBounds(nx, ny)) return;
-    const target = map[ny][nx];
-    if (target === '#') return;
-
-    this._history.push({
-      map: map.map(r => [...r]),
-      px: fx,
-      py: fy,
-    });
-
-    const isBox = target === '$' || target === '*';
-    let landed = false;
-    if (isBox) {
-      const bx = nx + dx;
-      const by = ny + dy;
-      if (!this._inBounds(bx, by)) { this._history.pop(); return; }
-      const behind = map[by][bx];
-      if (behind === '#' || behind === '$' || behind === '*') {
-        this._history.pop(); return;
+  // 只标出到下一次推箱为止的走位和推向，避免把整条解法铺满棋盘。
+  _drawHint() {
+    if (!this._hint || this._anim) return;
+    const { _ctx: ctx, _cell: c, _board: board } = this;
+    let pos = this._state.player;
+    ctx.save();
+    for (const key of this._hint) {
+      const dir = puzzle.DIRECTIONS.indexOf(key);
+      pos += board.offsets[dir];
+      const push = this._state.boxes.includes(pos);
+      const lift = push && this._art ? this._depth : 0;
+      const x = this._offX + (pos % board.width + 0.5) * c - lift;
+      const y = this._offY + (Math.floor(pos / board.width) + 0.5) * c - lift;
+      ctx.beginPath();
+      ctx.arc(x, y, c * (push ? 0.30 : 0.09), 0, Math.PI * 2);
+      ctx.fillStyle = '#115f55';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, c * 0.035);
+      ctx.strokeStyle = '#fff3c7';
+      ctx.stroke();
+      if (push) {
+        ctx.translate(x, y);
+        ctx.rotate([0, Math.PI, -Math.PI / 2, Math.PI / 2][dir]);
+        ctx.lineWidth = c * 0.065;
+        ctx.lineCap = ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, c * 0.16);
+        ctx.lineTo(0, -c * 0.15);
+        ctx.moveTo(-c * 0.13, -c * 0.02);
+        ctx.lineTo(0, -c * 0.15);
+        ctx.lineTo(c * 0.13, -c * 0.02);
+        ctx.stroke();
+        break;
       }
-      landed = behind === '.';
-      map[by][bx] = landed ? '*' : '$';
-      map[ny][nx] = (target === '*') ? '.' : ' ';
-      this._anim = { fx, fy, tx: nx, ty: ny, bfx: nx, bfy: ny, btx: bx, bty: by, start: Date.now() };
-      if (landed) {
-        this._landPulse = { x: bx, y: by, at: Date.now() + SLIDE_MS };
-        try { wx.vibrateShort({ type: 'light' }); } catch (e) {}
-        this._sfxDing();
-      } else {
-        this._sfxPush();
-      }
-    } else {
-      this._anim = { fx, fy, tx: nx, ty: ny, start: Date.now() };
-      this._sfxStep();
     }
-
-    const curCell = map[fy][fx];
-    map[fy][fx] = (curCell === '+') ? '.' : ' ';
-    map[ny][nx] = (map[ny][nx] === '.') ? '+' : '@';
-    this._px = nx;
-    this._py = ny;
-
-    this.setData({ steps: this.data.steps + 1 });
-    this._checkWin();
-  },
-
-  _inBounds(x, y) {
-    return y >= 0 && y < this._map.length && x >= 0 && x < this._map[y].length;
-  },
-
-  _checkWin() {
-    const won = !this._map.some(row => row.includes('$'));
-    if (!won) return;
-    const idx = this.data.levelIndex;
-    const steps = this.data.steps;
-    const isAllDone = idx >= LEVELS.length - 1;
-
-    // 解锁进度 + 个人纪录
-    if (idx >= this._unlocked && idx + 1 < LEVELS.length) {
-      this._unlocked = idx + 1;
-      wx.setStorageSync('sokoban_unlocked', this._unlocked);
-    }
-    if (!this._best[idx] || steps < this._best[idx]) {
-      this._best[idx] = steps;
-      wx.setStorageSync('sokoban_best', this._best);
-    }
-
-    this._winAt = Date.now();
-    this._sfxWin();
-    setTimeout(() => {
-      this.setData({
-        gameState: 'win',
-        isAllDone,
-        best: this._best[idx],
-        isPerfect: steps <= LEVELS[idx].par,
-      });
-    }, 700);
+    ctx.restore();
   },
 
   // ─── 渲染主循环 ───────────────────────────────────────
@@ -532,6 +541,7 @@ Page({
     this._stopLoop();
     const loop = () => {
       this._draw(Date.now());
+      this._drawHint();
       this._raf = this._canvas.requestAnimationFrame(loop);
     };
     loop();

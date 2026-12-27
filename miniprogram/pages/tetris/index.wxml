@@ -110,7 +110,10 @@
         </view>
       </view>
       <template is="preferences" data="{{options: options}}" />
-      <view class="howto" catchtap="onHelp" hover-class="pressed">操作说明</view>
+      <view class="menu-tools">
+        <view class="howto" catchtap="onHelp" hover-class="pressed" aria-role="button">操作说明</view>
+        <view class="howto" catchtap="onResetRecords" hover-class="pressed" aria-role="button">重置纪录</view>
+      </view>
     </view>
   </view>
 

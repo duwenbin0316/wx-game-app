@@ -1,170 +1,116 @@
-/* 木质 3D 主题:通用部分在 styles/wood.wxss,这里只放推箱子自己的布局 */
 @import "../../styles/wood.wxss";
 
-page {
-  background: #26150A;
-}
-
-/* ── 顶部信息栏 ── */
-.header-left {
+page { background: #26150A; }
+.sokoban-container { font-family: -apple-system, "PingFang SC", sans-serif; user-select: none; }
+.game-header { padding: 20rpx 34rpx; }
+.header-left, .select-line, .readings, .controls, .dpad-row, .level-tabs {
   display: flex;
-  align-items: baseline;
-  gap: 14rpx;
-}
-
-.header-level {
-  font-size: 34rpx;
-}
-
-.header-name {
-  font-size: 22rpx;
-}
-
-.header-steps {
-  font-size: 24rpx;
-  font-weight: 700;
-  color: #FFF0D2;
-  font-family: monospace;
-  text-shadow: 0 2rpx 0 #4A2810;
-}
-
-.header-select {
-  width: auto;
-  padding: 0 28rpx;
-  font-size: 28rpx;
-}
-
-/* ── 游戏画布 ── */
-.sokoban-canvas {
-  width: 100%;
-  flex: 1;
-  display: block;
-  min-height: 0;
-}
-
-/* ── 控制区 ── */
-.controls {
-  display: flex;
-  flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  padding: 24rpx 28rpx 44rpx;
 }
+.header-left { gap: 24rpx; }
+.level-copy, .reading, .dpad, .side-btns, .select-item { display: flex; flex-direction: column; }
+.level-number { color: #ffe1b4; font-size: 21rpx; letter-spacing: 2rpx; }
+.tier-tag {
+  padding: 8rpx 17rpx;
+  border: 2rpx solid #ecbc6d;
+  border-radius: 12rpx;
+  background: #204a41;
+  color: #fff0bc;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.header-select { width: 158rpx; font-size: 28rpx; }
+.grid-icon { width: 29rpx; display: flex; flex-wrap: wrap; gap: 5rpx; }
+.grid-icon view { width: 12rpx; height: 12rpx; border-radius: 3rpx; background: #523317; }
+.readings { flex-shrink: 0; padding: 25rpx 20rpx 12rpx; }
+.reading {
+  align-items: center;
+  flex: 1;
+  font-size: 23rpx;
+  color: #d1ad86;
+  border-right: 2rpx solid #724828;
+}
+.reading:last-child { border: 0; }
+.reading-num { color: #fff1d9; font-size: 36rpx; font-weight: bold; font-variant-numeric: tabular-nums; }
+.gold { color: #ffd46a; }
+.sokoban-canvas { display: block; width: 100%; flex: 1; min-height: 0; }
+.advice {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  padding: 0 20rpx;
+  color: #f5d8ac;
+  text-align: center;
+  font-size: 26rpx;
+}
+.advice-warn { color: #ffb297; }
+.advice-active { color: #acffe5; font-weight: 600; }
 
+.controls { padding: 28rpx 36rpx calc(32rpx + env(safe-area-inset-bottom)); }
 .controls-hidden { visibility: hidden; }
-
-.dpad {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
+.dpad, .dpad-row { align-items: center; gap: 15rpx; }
+.dpad-key, .dpad-center { width: 130rpx; height: 104rpx; }
+.dpad-key .arr-up, .dpad-key .arr-down { border-left-width: 22rpx; border-right-width: 22rpx; }
+.dpad-key .arr-up { border-bottom-width: 30rpx; }
+.dpad-key .arr-down { border-top-width: 30rpx; }
+.dpad-key .arr-left, .dpad-key .arr-right { border-top-width: 22rpx; border-bottom-width: 22rpx; }
+.dpad-key .arr-left { border-right-width: 30rpx; }
+.dpad-key .arr-right { border-left-width: 30rpx; }
+.dpad-center { display: flex; align-items: center; justify-content: center; }
+.center-ring {
+  width: 32rpx; height: 32rpx; border-radius: 50%;
+  background: #4b2612;
+  border: 5rpx solid #b37c43;
+  box-shadow: inset 0 6rpx 6rpx #2f150c;
 }
+.side-btns { gap: 20rpx; }
+.side-key { width: 211rpx; height: 100rpx; font-size: 29rpx; }
+.help-key { color: #ffebbe; background: #246459; border-color: #133c2f; box-shadow: 0 10rpx #113b31, inset 0 4rpx #4f8d73; }
+.help-key:active { background: #235448; }
+.muted { opacity: .54; }
 
-.dpad-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12rpx;
-}
-
-/* 方向键做大:单键约 72×62px,拇指好按 */
-.dpad-key {
-  width: 144rpx;
-  height: 124rpx;
-}
-
-.dpad-key .arr-up    { border-left-width: 22rpx; border-right-width: 22rpx; border-bottom-width: 30rpx; }
-.dpad-key .arr-down  { border-left-width: 22rpx; border-right-width: 22rpx; border-top-width: 30rpx; }
-.dpad-key .arr-left  { border-top-width: 22rpx; border-bottom-width: 22rpx; border-right-width: 30rpx; }
-.dpad-key .arr-right { border-top-width: 22rpx; border-bottom-width: 22rpx; border-left-width: 30rpx; }
-
-.dpad-center {
-  width: 144rpx;
-  height: 124rpx;
-}
-
-/* ── 撤销/重开按钮 ── */
-.side-btns {
-  display: flex;
-  flex-direction: column;
-  gap: 40rpx;
-}
-
-.side-key {
-  width: 200rpx;
-  height: 120rpx;
-}
-
-.side-key .wood-key-text {
-  font-size: 32rpx;
-}
-
-/* ── 通关 ── */
-.score-unit {
-  font-size: 40rpx;
-}
-
-/* ── 选关面板 ── */
-.select-plaque {
-  width: 640rpx;
-}
-
-.select-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18rpx;
-  justify-content: center;
-}
-
-/* 每关一块小木片 */
+.score-unit { font-size: 40rpx; }
+.win-select { padding: 14rpx 0 0; font-size: 26rpx; text-align: center; color: #ffe5b5; }
+.select-plaque { width: 670rpx; }
+.level-tabs { margin: 26rpx 30rpx; padding: 7rpx; background: #59351d; border-radius: 18rpx; }
+.tier-tab { flex: 1; text-align: center; line-height: 72rpx; font-size: 27rpx; color: #f8d8b4; }
+.active-tier { background: #ffda83; color: #533115; font-weight: bold; border-radius: 12rpx; }
+.select-grid { padding: 2rpx 30rpx; display: flex; flex-wrap: wrap; gap: 20rpx; }
 .select-item {
-  width: 104rpx;
-  height: 116rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4rpx;
-  border-radius: 14rpx;
-  background: linear-gradient(180deg, #E2B37A 0%, #C48C52 60%, #AE7640 100%);
-  border: 2rpx solid #5E3519;
-  box-shadow: 0 6rpx 0 #5A3218, 0 8rpx 10rpx rgba(0, 0, 0, 0.35), inset 0 2rpx 0 rgba(255, 244, 220, 0.6);
   box-sizing: border-box;
+  width: 190rpx;
+  height: 172rpx;
+  justify-content: space-between;
+  padding: 12rpx 16rpx 17rpx;
+  background: #ebbd84;
+  border: 3rpx solid #633813;
+  border-radius: 16rpx;
+  box-shadow: 0 6rpx #633813, inset 0 4rpx #ffd99c;
+  color: #532d10;
 }
+.select-item:active { transform: translateY(4rpx); }
+.select-num { font-size: 32rpx; font-weight: 800; }
+.select-name { font-size: 28rpx; font-weight: 600; }
+.select-best { font-size: 22rpx; }
+.select-mark { font-size: 23rpx; color: #175043; font-weight: 700; }
+.item-locked { background: #704525; box-shadow: 0 6rpx #4a2810; color: #e1bf97; }
+.item-locked .select-mark { color: #dcb58b; font-weight: 400; font-size: 20rpx; }
+.item-current { background: #ffe1a2; border-color: #22594f; box-shadow: 0 6rpx #123831, inset 0 0 0 3rpx #357361; }
+.select-note { text-align: center; color: #ffebc5; padding: 28rpx 0 20rpx; font-size: 24rpx; }
+.btn-col.back-key { width: 480rpx; margin: 0 auto 38rpx; }
 
-.select-item:active {
-  transform: translateY(5rpx);
-  box-shadow: 0 1rpx 0 #5A3218, inset 0 3rpx 6rpx rgba(80, 40, 10, 0.35);
+@media (max-aspect-ratio: 1/2) {
+  .dpad-key, .dpad-center, .side-key { height: 122rpx; }
 }
-
-.item-locked {
-  opacity: 0.45;
-  background: linear-gradient(180deg, #8F6A48 0%, #6E4E33 100%);
-}
-
-.item-current {
-  background: linear-gradient(180deg, #FFE18A 0%, #E0A93E 100%);
-  border-color: #7A5212;
-  box-shadow: 0 6rpx 0 #7A5212, 0 8rpx 10rpx rgba(0, 0, 0, 0.35), inset 0 2rpx 0 rgba(255, 250, 230, 0.7);
-}
-
-.select-num {
-  font-size: 34rpx;
-  font-weight: 700;
-  color: #4A2810;
-  font-family: monospace;
-  text-shadow: 0 2rpx 0 rgba(255, 238, 210, 0.5);
-}
-
-.select-name {
-  font-size: 17rpx;
-  color: #5A3216;
-  font-family: monospace;
-}
-
-.select-best {
-  font-size: 16rpx;
-  color: #7A2A14;
-  font-weight: 700;
-  font-family: monospace;
+@media (min-aspect-ratio: 3/5) {
+  .game-header { padding: 12rpx 30rpx; }
+  .readings { padding: 12rpx 20rpx 6rpx; }
+  .advice { height: 68rpx; font-size: 24rpx; }
+  .controls { padding: 20rpx 36rpx calc(20rpx + env(safe-area-inset-bottom)); }
+  .dpad-key, .dpad-center, .side-key { height: 84rpx; }
+  .select-item { height: 146rpx; }
+  .plaque-body { padding: 24rpx 36rpx 36rpx; }
 }

@@ -523,6 +523,47 @@ Page({
     this.setData({ modeList });
   },
 
+  onResetRecords() {
+    if (this.data.gameState !== 'menu' || this.data.help) return;
+    const records = this.data.modeList.filter(item => item.best);
+    if (!records.length) {
+      wx.showToast({ title: '还没有可重置的纪录', icon: 'none' });
+      return;
+    }
+    const labels = records.map(item => item.name + ' · ' + item.best);
+    if (records.length > 1) labels.push('重置全部模式');
+    wx.showActionSheet({
+      itemList: labels,
+      success: ({ tapIndex }) => {
+        if (!Number.isInteger(tapIndex) || tapIndex < 0 || tapIndex >= labels.length) return;
+        const record = records[tapIndex];
+        const scope = record ? '「' + record.name + '」的' + record.best : '全部模式的最高分和最快用时';
+        wx.showModal({
+          title: '重置纪录？',
+          content: '将清除本机' + scope + '，无法恢复。游戏设置会保留。',
+          confirmText: '重置',
+          confirmColor: '#B23D27',
+          success: ({ confirm }) => {
+            if (!confirm || this.data.gameState !== 'menu') return;
+            const next = { ...this._bests };
+            for (const item of record ? [record] : records) delete next[item.id];
+            try {
+              wx.setStorageSync(BEST_KEY, next);
+            } catch (error) {
+              wx.showToast({ title: '重置失败，请重试', icon: 'none' });
+              return;
+            }
+            this._bests = next;
+            this._best = next[this._mode] || 0;
+            this.setData({ best: this._best });
+            this._refreshModeList();
+            wx.showToast({ title: '纪录已重置', icon: 'success' });
+          }
+        });
+      }
+    });
+  },
+
   _showMenu() {
     this._reset();
     this._state = 'menu';

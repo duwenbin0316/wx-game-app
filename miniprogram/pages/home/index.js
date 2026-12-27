@@ -37,7 +37,7 @@ Page({
         id: 'sokoban',
         icon: '📦',
         name: '推箱子',
-        desc: '10 关烧脑谜题，把箱子推到目标位置',
+        desc: '24 关四档难度，点地走位，卡关看提示',
         url: '/pages/sokoban/index'
       },
       {

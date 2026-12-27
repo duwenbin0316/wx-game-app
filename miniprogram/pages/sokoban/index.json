@@ -2,5 +2,6 @@
   "navigationBarTitleText": "推箱子",
   "navigationBarBackgroundColor": "#3A200E",
   "navigationBarTextStyle": "white",
-  "backgroundColor": "#3A200E"
+  "backgroundColor": "#3A200E",
+  "disableScroll": true
 }
