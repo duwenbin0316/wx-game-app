@@ -25,6 +25,17 @@ function warn(content) {
   wx.showModal({ title: '双人同行', content, showCancel: false });
 }
 
+// 只有行程服务返回的业务提示能直接展示。微信调用异常可能包含调用 ID 和完整堆栈。
+function failureReason(error) {
+  if (!wx.cloud) return '请在支持云开发的微信版本中使用';
+  if (error.cloudResponse) return error.message;
+  const detail = [error.errCode, error.errMsg, error.message].join(' ');
+  if (/-504002|145 code exit unexpected|FUNCTIONS_EXECUTE_FAIL/i.test(detail)) {
+    return '双人同行服务暂时不可用';
+  }
+  return '暂时无法连接云端';
+}
+
 async function call(action, room, extra) {
   if (!wx.cloud) throw new Error('请在支持云开发的微信版本中使用');
   const response = await wx.cloud.callFunction({
@@ -134,7 +145,10 @@ module.exports = {
       if (action === 'create') warn('点击「邀请旅伴」发送一次性邀请。普通分享不会授予同行权限。');
     } catch (error) {
       wx.hideLoading();
-      warn(error.message || '暂时无法连接云端，请稍后重试。');
+      const reason = failureReason(error);
+      if (error.cloudResponse || !wx.cloud) warn(reason);
+      else if (action === 'leave') warn(reason + '，暂时无法确认是否已结束同行。本机行程已保留。');
+      else warn(reason + '，请稍后重试。本机行程已保留。');
     } finally {
       this._pairBusy = false;
     }
@@ -176,9 +190,7 @@ module.exports = {
       const invalid = error.message === '行程数据无效';
       this._updatePairStatus(invalid ? '修改未同步' : error.cloudResponse ? '云端异常' : '连接中断');
       if (manual) {
-        const code = error.errCode ? '（' + error.errCode + '）' : '';
-        const reason = error.cloudResponse ? error.message : '暂时无法连接云端' + code;
-        warn(reason + '。已保留本机修改，将自动重试，无需结束同行。');
+        warn(failureReason(error) + '。已保留本机修改，将自动重试，无需结束同行。');
       }
       return;
     } finally {

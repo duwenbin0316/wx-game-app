@@ -336,6 +336,45 @@ test('断网保留房间和本机修改，手动重试不解散同行，传输�
   assert.equal(result.data.state.petBoarding, false);
 });
 
+test('云函数 145 异常不展示堆栈或重复建房，已有同行恢复后继续补传', async t => {
+  const db = memoryDb();
+  const calls = [];
+  let down = true;
+  const page = companionPage(t, async ({ data }) => {
+    calls.push(data.action);
+    if (down) {
+      throw new Error('cloud.callFunction:fail Error: errCode: -504002 | errMsg: 145 code exit unexpected (callId: test)');
+    }
+    return { result: await journey(db, 'owner', data) };
+  });
+  const create = () => page._pairAction('create', '', { patch: page._session.state });
+  await create();
+  assert.deepEqual(calls, ['create']);
+  assert.match(page.messages.at(-1), /服务暂时不可用/);
+  assert.equal(page.data.hasRoom, false);
+  down = false;
+  await page._pairAction('join', 'abc', { token: 'expired' });
+  assert.equal(page.messages.at(-1), '无效的同行邀请');
+  await create();
+  const { room, token } = page._session;
+  await journey(db, 'peer', { action: 'join', room, token });
+  down = true;
+  page._editJourney('pass', true);
+  await page._syncJourney();
+  await page.onPairStatus();
+  assert.match(page.messages.at(-1), /自动重试/);
+  await page._pairAction('leave', room, {});
+  assert.match(page.messages.at(-1), /无法确认/);
+  assert.doesNotMatch(page.messages.join(' '), /callId|504002|cloud\.callFunction|code exit/);
+  page._restoreJourney({});
+  assert.equal(page._session.room, room);
+  assert.deepEqual(page._session.pending, { pass: true });
+  down = false;
+  await page._syncJourney();
+  assert.equal(page.data.syncStatus, '双人同行 · 已连接');
+  assert.equal((await journey(db, 'peer', { action: 'read', room })).data.state.pass, true);
+});
+
 test('网络恢复时只唤醒前台行程，离开页面移除监听', t => {
   const file = require.resolve('../miniprogram/pkg-hk-trip/pages/index/index');
   let page, listener;
