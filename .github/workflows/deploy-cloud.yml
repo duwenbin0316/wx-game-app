@@ -62,7 +62,7 @@ jobs:
               if quote=$(tcb fn invoke quickstartFunctions -e "$TCB_ENV_ID" --json \
                 -d '{"type":"hkExchangeRate"}' | jq -er '.data | select(.InvokeResult == 0) |
                   .RetMsg | fromjson | select(.success == true) | .data |
-                  select((.rate | tonumber) > 0) | .date + " HKD/CNY " + .rate'); then
+                  select((.rate | tonumber) > 0) | .source + " " + .date + " HKD/CNY " + .rate'); then
                 echo "Exchange rate check: $quote"
               else
                 echo "::warning::No online HKD/CNY quote available"
