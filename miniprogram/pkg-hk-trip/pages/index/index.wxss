@@ -1654,18 +1654,6 @@ button.footer-share-btn::after {
   margin: 0 auto 22rpx;
 }
 
-.modal-kicker {
-  display: block;
-  font-size: 25rpx;
-  font-weight: 700;
-  color: #5F6C67;
-  margin-bottom: 18rpx;
-}
-
-.modal-kicker-inline {
-  margin-bottom: 0;
-}
-
 /* 的士目的地牌。中英文地址完整保留，长地址允许换行。 */
 .taxi-sheet {
   max-height: 88vh;
@@ -1773,97 +1761,77 @@ button.footer-share-btn::after {
 }
 
 /* ── 双向汇率随手算 ── */
-.calc-head-row {
+.calc-sheet {
+  max-height: 88vh;
+  overflow-y: auto;
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+}
+.calc-head-row, .calc-input-row, .calc-result-row, .calc-rate-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 18rpx;
+  gap: 14rpx;
 }
-
-.calc-swap-btn {
-  padding: 8rpx 18rpx;
-  border-radius: 999rpx;
-  background: #FBF7F1;
-  border: 2rpx solid #EDE2D3;
-  color: #8C5429;
-  font-size: 22rpx;
-  font-weight: 700;
+.calc-head-row { margin-bottom: 24rpx; }
+.calc-title { font-size: 38rpx; font-weight: 750; color: #103F39; }
+.calc-swap-btn, .calc-link {
+  font-size: 25rpx;
+  line-height: 56rpx;
+  font-weight: 650;
+  color: #116554;
+  flex-shrink: 0;
 }
-
-.calc-box {
-  background: #F5F4ED;
-  border: 2rpx solid #E2E3D8;
-  border-radius: 22rpx;
-  padding: 24rpx;
-  margin-bottom: 18rpx;
+.calc-swap-btn { padding: 0 22rpx; border-radius: 28rpx; background: #E6F1EB; }
+.calc-link { padding-left: 16rpx; }
+.calc-link:active, .calc-swap-btn:active, .calc-clear:active { opacity: .55; }
+.calc-box, .rate-entry {
+  background: #F6F5EE;
+  border: 2rpx solid #E4E4D8;
+  border-radius: 24rpx;
+  padding: 24rpx 26rpx;
+  margin-bottom: 14rpx;
 }
-
-.calc-input-row {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  padding-bottom: 18rpx;
-  border-bottom: 2rpx solid #E2E3D8;
-}
-
-.calc-unit {
-  font-size: 30rpx;
-  font-weight: 800;
-  color: #103F39;
-}
-
-.calc-input {
+.rate-entry { margin-top: 24rpx; }
+.calc-unit { flex-shrink: 0; font-size: 29rpx; font-weight: 700; color: #103F39; }
+.calc-code { display: block; font-size: 21rpx; font-weight: 500; color: #60746C; letter-spacing: 2rpx; }
+.calc-input, .calc-result-num {
   flex: 1;
-  font-size: 44rpx;
-  font-weight: 800;
-  color: #103F39;
-  height: 64rpx;
-}
-
-.calc-result-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-top: 18rpx;
-}
-
-.calc-result-label {
-  font-size: 24rpx;
-  color: #5F6C67;
-}
-
-.calc-result-num {
+  min-width: 0;
+  text-align: right;
   font-size: 46rpx;
-  font-weight: 800;
-  color: #AE3426;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #103F39;
 }
-
-.calc-ref-title {
-  display: block;
-  font-size: 22rpx;
-  color: #596860;
-  margin-bottom: 12rpx;
+.calc-input { height: 72rpx; }
+.calc-clear {
+  flex-shrink: 0;
+  width: 50rpx;
+  line-height: 50rpx;
+  border-radius: 50%;
+  background: #E2E6DD;
+  text-align: center;
+  color: #475F56;
+  font-size: 34rpx;
 }
-
-.calc-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-}
-
+.calc-error { display: block; font-size: 23rpx; padding-top: 12rpx; color: #AE3426; }
+.calc-result-row { padding-top: 22rpx; margin-top: 22rpx; border-top: 2rpx solid #DFE1D7; }
+.calc-result-num { color: #AE3426; word-break: break-all; }
+.calc-rate { font-size: 27rpx; font-weight: 650; color: #223E35; }
+.calc-note, .calc-ref-title { display: block; font-size: 23rpx; color: #5B6D65; }
+.calc-ref-title { margin: 22rpx 0 14rpx; }
+.calc-presets { display: flex; flex-wrap: wrap; gap: 12rpx; }
 .calc-chip {
-  padding: 10rpx 18rpx;
-  border-radius: 999rpx;
+  width: calc((100% - 36rpx) / 4);
+  text-align: center;
+  padding: 15rpx 0;
+  border-radius: 14rpx;
   background: #EAF0E9;
   color: #103F39;
   font-size: 22rpx;
   font-weight: 600;
 }
-
-.calc-chip:active {
-  background: #AE3426;
-  color: #FFFFFF;
-}
+.calc-chip:active { background: #103F39; color: #FFFFFF; }
 
 /* ── 全屏离线看图灯箱 ── */
 .lightbox-credit { font-size: 22rpx; color: #EACCA4; padding: 12rpx 0; }

@@ -1,4 +1,4 @@
-<page-meta page-style="{{atlasFull ? 'overflow:hidden' : ''}}" />
+<page-meta page-style="{{(atlasFull || showCalcModal) ? 'overflow:hidden' : ''}}" />
 <view class="trip-page">
   <!-- 固定自定义顶栏（滚动后浮现暖白磨砂底，与右侧微信胶囊严丝合缝对齐） -->
   <view
@@ -745,50 +745,69 @@
     </view>
   </view>
 
-  <!-- ══════════════ 弹层 2：双向港币 ⇄ 人民币汇率算盘 ══════════════ -->
+  <!-- 港币与人民币换算。手动汇率总按每港币计价。 -->
   <view class="modal-mask" wx:if="{{showCalcModal}}" bindtap="onCloseCalcModal">
-    <view class="modal-sheet" catchtap="noop">
+    <view class="modal-sheet calc-sheet" catchtap="noop">
       <view class="modal-handle"></view>
       <view class="calc-head-row">
-        <text class="modal-kicker modal-kicker-inline">汇率换算（1 HKD ≈ 0.93 RMB）</text>
-        <view class="calc-swap-btn" bindtap="onSwapCalcDir">
-          <text>⇄ {{calcDirection === 'hkd2rmb' ? '换算人民币' : '反算港币'}}</text>
-        </view>
+        <text class="calc-title">{{rateEditing ? '设置汇率' : '汇率换算'}}</text>
+        <view wx:if="{{rateEditing}}" class="calc-link" bindtap="onCancelRate">取消</view>
+        <view wx:else class="calc-swap-btn" bindtap="onSwapCalcDir" aria-role="button">⇄ 切换币种</view>
       </view>
-
-      <view class="calc-box">
-        <view class="calc-input-row">
-          <text class="calc-unit">{{calcDirection === 'hkd2rmb' ? 'HKD' : 'RMB'}}</text>
-          <input
-            class="calc-input"
-            type="digit"
-            value="{{calcInput}}"
-            placeholder="输入金额"
-            bindinput="onCalcInput"
-          />
+      <block wx:if="{{rateEditing}}">
+        <text class="calc-note">输入兑换 1 港币所需的人民币金额</text>
+        <view class="calc-input-row rate-entry">
+          <text class="calc-unit">1 港币 =</text>
+          <input class="calc-input" type="digit" value="{{rateDraft}}" maxlength="-1" focus="{{true}}"
+            selection-start="0" selection-end="{{rateDraft.length}}" cursor-spacing="100"
+            confirm-type="done" bindinput="onRateInput" bindconfirm="onSaveRate" placeholder="如 0.85" />
+          <text class="calc-unit">人民币</text>
         </view>
-        <view class="calc-result-row">
-          <text class="calc-result-label">{{calcDirection === 'hkd2rmb' ? '约合人民币' : '约需港币'}}</text>
-          <text class="calc-result-num">{{calcDirection === 'hkd2rmb' ? '¥ ' : 'HKD '}}{{calcOutput}}</text>
+        <text class="calc-error" wx:if="{{rateError}}">{{rateError}}</text>
+        <view class="modal-btn modal-btn-primary modal-btn-full" bindtap="onSaveRate">保存并换算</view>
+      </block>
+      <block wx:else>
+        <view class="calc-box">
+          <view class="calc-input-row">
+            <view class="calc-unit">
+              <text>{{calcDirection === 'hkd2rmb' ? '港币' : '人民币'}}</text>
+              <text class="calc-code">{{calcDirection === 'hkd2rmb' ? 'HKD' : 'CNY'}}</text>
+            </view>
+            <input class="calc-input" type="digit" value="{{calcInput}}" maxlength="-1" placeholder="输入金额"
+              cursor-spacing="108" confirm-type="done" bindinput="onCalcInput" />
+            <view class="calc-clear" data-val="" bindtap="onCalcPreset" aria-role="button" aria-label="清空金额">×</view>
+          </view>
+          <text class="calc-error" wx:if="{{calcError}}">{{calcError}}</text>
+          <view class="calc-result-row">
+            <view class="calc-unit">
+              <text>{{calcDirection === 'hkd2rmb' ? '人民币' : '港币'}}</text>
+              <text class="calc-code">{{calcDirection === 'hkd2rmb' ? 'CNY' : 'HKD'}}</text>
+            </view>
+            <text class="calc-result-num" selectable="{{true}}">{{calcOutput}}</text>
+          </view>
         </view>
-      </view>
-
-      <text class="calc-ref-title">香港常见物价速点：</text>
-      <view class="calc-presets">
-        <view
-          wx:for="{{priceRefs}}"
-          wx:key="label"
-          class="calc-chip"
-          data-val="{{item.hkd}}"
-          bindtap="onCalcPreset"
-        >
-          <text>{{item.label}} {{item.hkd}}</text>
+        <view class="calc-rate-line">
+          <text class="calc-rate">{{rateLabel}}</text>
+          <view class="calc-link" bindtap="onEditRate" aria-role="button">改汇率</view>
         </view>
-      </view>
-
-      <view class="modal-btn modal-btn-primary modal-btn-full" bindtap="onCloseCalcModal">
-        <text>完成关闭</text>
-      </view>
+        <view class="calc-rate-line">
+          <text class="calc-note">{{rateSource}}</text>
+          <view class="calc-link" bindtap="onRefreshRate" aria-role="button">{{rateBusy ? '更新中…' : rateManual ? '恢复自动' : '刷新'}}</view>
+        </view>
+        <block wx:if="{{calcDirection === 'hkd2rmb'}}">
+          <text class="calc-ref-title">常见价格 · 港币</text>
+          <view class="calc-presets">
+            <view wx:for="{{priceRefs}}" wx:key="label" class="calc-chip" data-val="{{item.hkd}}" bindtap="onCalcPreset">{{item.label}} {{item.hkd}}</view>
+          </view>
+        </block>
+        <block wx:else>
+          <text class="calc-ref-title">常用金额 · 人民币</text>
+          <view class="calc-presets">
+            <view wx:for="{{yuanPresets}}" wx:key="*this" class="calc-chip" data-val="{{item}}" bindtap="onCalcPreset">¥ {{item}}</view>
+          </view>
+        </block>
+        <view class="modal-btn modal-btn-primary modal-btn-full" bindtap="onCloseCalcModal">完成</view>
+      </block>
     </view>
   </view>
 

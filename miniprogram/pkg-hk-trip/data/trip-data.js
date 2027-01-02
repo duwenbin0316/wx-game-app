@@ -759,7 +759,7 @@ const PRICE_REFS = [
 
 const BUDGET_ITEMS = [
   { name: '延平门自驾停车 + 过路费', amount: '约 RMB 300–340 元' },
-  { name: '香港市内全交通（快线/港铁/小轮/叮叮车）', amount: '约 HKD 660（RMB 615）' },
+  { name: '香港市内全交通（快线/港铁/小轮/叮叮车）', amount: '约 HKD 660' },
   { name: '1.1 迪士尼（2 门票 + 餐券 + 小食）', amount: '约 HKD 2,650–2,850' },
   { name: '山顶缆车 + H2K 飞车 + 可选跨年券', amount: '约 HKD 300–800' },
   { name: '5 天吃喝（不含购物）', amount: '约 HKD 2,500–3,400' }

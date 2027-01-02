@@ -17,10 +17,11 @@ const companion = require('./companion');
 const { photoCredits, coverFor, stageCover, resolveCover, panorama, markersFor } = require('./overview');
 const { createShow } = require('./fireworks');
 const { createMusic } = require('./music');
-const HKD_RATE = 0.93;
+const calculator = require('./calculator');
 
 Page({
   ...companion,
+  ...calculator.actions,
   data: {
     navTop: 48,
     navHeight: 32,
@@ -77,10 +78,7 @@ Page({
 
     // 弹层：多目的地打车卡 / 双向汇率算盘 / 全屏看图灯箱
     showTaxiModal: false,
-    showCalcModal: false,
-    calcDirection: 'hkd2rmb',
-    calcInput: '100',
-    calcOutput: '93.0',
+    ...calculator.data,
 
     lightboxSrc: '',
     lightboxCredit: null,
@@ -465,48 +463,6 @@ Page({
       success: () => {
         wx.showToast({ title: tip, icon: 'success' });
       }
-    });
-  },
-
-  // ── 双向港币 ⇄ 人民币随手算 ──
-  onOpenCalcModal() {
-    this._haptic();
-    this.setData({ showCalcModal: true });
-  },
-
-  onCloseCalcModal() {
-    this.setData({ showCalcModal: false });
-  },
-
-  onSwapCalcDir() {
-    this._haptic();
-    const nextDir = this.data.calcDirection === 'hkd2rmb' ? 'rmb2hkd' : 'hkd2rmb';
-    this.setData({ calcDirection: nextDir });
-    this._recomputeCalc(this.data.calcInput, nextDir);
-  },
-
-  onCalcInput(e) {
-    this._recomputeCalc(e.detail.value, this.data.calcDirection);
-  },
-
-  onCalcPreset(e) {
-    const val = e.currentTarget.dataset.val;
-    this._haptic();
-    this.setData({ calcDirection: 'hkd2rmb' });
-    this._recomputeCalc(val, 'hkd2rmb');
-  },
-
-  _recomputeCalc(raw, dir) {
-    const num = parseFloat(raw);
-    let out = '0.0';
-    if (Number.isFinite(num) && num >= 0) {
-      out = dir === 'hkd2rmb'
-        ? (num * HKD_RATE).toFixed(1)
-        : (num / HKD_RATE).toFixed(1);
-    }
-    this.setData({
-      calcInput: raw,
-      calcOutput: out
     });
   },
 
