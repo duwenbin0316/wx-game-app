@@ -58,6 +58,15 @@ jobs:
           for attempt in 1 2 3; do
             if check_journey; then
               echo "Deployed hkJourney handler responded to the read-only check"
+              # Only a public quote is requested. An unavailable feed must not break offline use.
+              if quote=$(tcb fn invoke quickstartFunctions -e "$TCB_ENV_ID" --json \
+                -d '{"type":"hkExchangeRate"}' | jq -er '.data | select(.InvokeResult == 0) |
+                  .RetMsg | fromjson | select(.success == true) | .data |
+                  select((.rate | tonumber) > 0) | .date + " HKD/CNY " + .rate'); then
+                echo "Exchange rate check: $quote"
+              else
+                echo "::warning::No online HKD/CNY quote available"
+              fi
               exit 0
             fi
             sleep 5
